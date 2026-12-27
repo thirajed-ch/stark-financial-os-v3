@@ -1,0 +1,9 @@
+{
+  "name": "STARK Financial OS 3.0",
+  "short_name": "STARK",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#F5F6F3",
+  "theme_color": "#171B24",
+  "icons": []
+}
