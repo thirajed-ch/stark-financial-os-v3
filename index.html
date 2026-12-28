@@ -1,92 +1,92 @@
 <!doctype html>
 <html lang="th">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#171B24">
-  <meta name="description" content="STARK 3.0 Personal Financial Management">
-  <title>STARK — Financial OS 3.0</title>
-  <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="stark.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#171B24">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="./icon.svg">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="./stark.css">
+<title>STARK Financial OS 3.0</title>
 </head>
 <body>
-  <div class="app-shell">
-    <aside class="sidebar">
-      <a class="brand" href="#" aria-label="STARK Home"><span class="brand-mark">S</span><span>STARK<small>FINANCIAL OS 3.0</small></span></a>
-      <nav id="sideNav" class="nav-list" aria-label="Main navigation">
-        <button class="nav-item active" data-page="overview">◫ <span>Overview</span></button>
-        <button class="nav-item" data-page="activity">↕ <span>Activity</span></button>
-        <button class="nav-item" data-page="budget">▤ <span>Budget</span></button>
-        <button class="nav-item" data-page="assets">◈ <span>Assets & Goals</span></button>
-        <button class="nav-item" data-page="data">⚙ <span>Settings & Data</span></button>
-      </nav>
-      <div class="sidebar-foot"><span class="status-dot"></span> V3 Local Workspace</div>
-    </aside>
+<header class="topbar">
+  <div class="brand"><span class="brand-mark">S</span><div><b>STARK</b><small>FINANCIAL OS 3.0</small></div></div>
+  <button class="icon-btn" id="themeBtn" aria-label="เปลี่ยนธีม">◐</button>
+</header>
+<main class="app">
+  <section class="page active" id="homePage">
+    <div class="page-head"><div><p class="eyebrow" id="monthLabel">MONTHLY OVERVIEW</p><h1>ภาพรวมการเงิน</h1></div><input id="monthPick" type="month" aria-label="เลือกเดือน"></div>
+    <div class="hero-card"><div class="eyebrow light">NET CASH FLOW</div><div class="hero-number" id="netFlow">฿0</div><div class="hero-foot" id="heroFoot">รายรับจริง − รายจ่ายเงินสด/บัญชี − ชำระบัตร − ออมลงทุน</div></div>
+    <div class="metric-grid">
+      <article class="metric"><span>รายรับจริง</span><b id="incomeTotal">฿0</b></article>
+      <article class="metric"><span>รายจ่ายรวม</span><b id="expenseTotal">฿0</b></article>
+      <article class="metric"><span>ใช้เงินสด / บัญชี</span><b id="cashActual">฿0</b></article>
+      <article class="metric"><span>ใช้บัตรเครดิต</span><b id="cardActual">฿0</b></article>
+    </div>
+    <section class="panel"><div class="section-head"><div><h2>งบประมาณคงเหลือ</h2><p>เทียบแผนกับรายการ ACTUAL ของเดือนนี้</p></div><button class="text-btn" data-go="budgetPage">ดูงบทั้งหมด →</button></div>
+      <div class="budget-line"><div><span>Cash / Bank</span><b id="cashRemain">฿0</b></div><div class="track"><i id="cashBar"></i></div></div>
+      <div class="budget-line"><div><span>Credit Card</span><b id="cardRemain">฿0</b></div><div class="track blue"><i id="cardBar"></i></div></div>
+    </section>
+    <section class="panel"><div class="section-head"><h2>รายการล่าสุด</h2><button class="text-btn" data-go="activityPage">ทั้งหมด →</button></div><div id="recentList" class="list"></div></section>
+  </section>
 
-    <main class="main">
-      <header class="topbar">
-        <div><div class="eyebrow">PERSONAL FINANCE</div><h1 id="pageTitle">Overview</h1></div>
-        <div class="top-actions"><span class="local-pill">● Stored on this device</span><button class="icon-button" id="themeToggle" aria-label="Toggle theme">◐</button></div>
-      </header>
+  <section class="page" id="activityPage">
+    <div class="page-head"><div><p class="eyebrow">TRANSACTION LEDGER</p><h1>รายการ</h1></div><button class="primary-btn" id="addBtn">＋ เพิ่มรายการ</button></div>
+    <div class="filter-row"><input id="searchInput" placeholder="ค้นหารายการ / หมวดหมู่"><select id="typeFilter"><option value="all">ทุกประเภท</option><option value="income">รายรับ</option><option value="expense">รายจ่าย</option><option value="payment">ชำระบัตร</option><option value="saving">ออม / ลงทุน</option><option value="transfer">โอนเงิน</option></select><select id="statusFilter"><option value="all">ทุกสถานะ</option><option>ACTUAL</option><option>PENDING</option><option>TEST</option><option>VOID</option></select></div>
+    <div class="panel"><div id="transactionList" class="list"></div></div>
+  </section>
 
-      <section class="page active" id="page-overview">
-        <div class="welcome-row"><div><h2>Your money, clearly.</h2><p class="muted">A clear view of cash flow, spending and progress.</p></div><button class="primary" data-open-add>＋ Add transaction</button></div>
-        <div class="metric-grid">
-          <article class="metric-card featured"><span class="metric-label">Net cash flow</span><strong id="netFlow">฿0</strong><span class="metric-note">Income minus actual expenses</span></article>
-          <article class="metric-card"><span class="metric-label">Actual income</span><strong id="incomeTotal">฿0</strong><span class="metric-note">ACTUAL records only</span></article>
-          <article class="metric-card"><span class="metric-label">Actual expenses</span><strong id="expenseTotal">฿0</strong><span class="metric-note">No card-payment double count</span></article>
-          <article class="metric-card"><span class="metric-label">Savings & investments</span><strong id="savingTotal">฿0</strong><span class="metric-note">Tracked separately from expenses</span></article>
-        </div>
-        <div class="content-grid">
-          <article class="panel"><div class="panel-head"><div><h3>Recent activity</h3><p class="muted">Latest actual and test records</p></div><button class="text-button" data-goto="activity">View all →</button></div><div id="recentList" class="record-list"></div></article>
-          <article class="panel"><div class="panel-head"><div><h3>Budget snapshot</h3><p class="muted">Cash and card budgets stay separate</p></div></div><div class="budget-snapshot"><div><span>Cash actual</span><strong id="cashActual">฿0</strong></div><div><span>Card actual</span><strong id="cardActual">฿0</strong></div></div><p class="helper">Transfers and card settlements are not consumption expenses.</p></article>
-        </div>
-      </section>
+  <section class="page" id="budgetPage">
+    <div class="page-head"><div><p class="eyebrow">PLAN VS ACTUAL</p><h1>งบประมาณ</h1></div><input id="budgetMonth" type="month"></div>
+    <div class="budget-panels">
+      <section class="panel channel-cash"><div class="section-head"><div><span class="channel-tag cash-tag">CASH / BANK</span><h2>งบเงินสด / บัญชี</h2><p>รายการที่จ่ายจากเงินสดหรือบัญชีธนาคาร</p></div><b id="cashBudgetSummary">฿0</b></div><div class="budget-line"><div><span>ใช้ไป</span><b id="cashUsedLabel">฿0</b></div><div class="track"><i id="cashBudgetBar"></i></div></div><div id="cashCategories" class="category-list"></div><button class="soft-btn" id="addCashBudget">＋ เพิ่มหมวดเงินสด / บัญชี</button></section>
+      <section class="panel channel-card"><div class="section-head"><div><span class="channel-tag card-tag">CREDIT CARD</span><h2>งบบัตรเครดิต</h2><p>รายการที่รูดบัตรเครดิตเท่านั้น</p></div><b id="cardBudgetSummary">฿0</b></div><div class="budget-line"><div><span>ใช้ไป</span><b id="cardUsedLabel">฿0</b></div><div class="track blue"><i id="cardBudgetBar"></i></div></div><div id="cardCategories" class="category-list"></div><button class="soft-btn" id="addCardBudget">＋ เพิ่มหมวดบัตรเครดิต</button></section>
+    </div>
+    <div class="note">การชำระบัตรเครดิตเป็นการลดหนี้บัตร ไม่ถูกนับเป็นรายจ่ายซ้ำอีกครั้ง</div>
+  </section>
 
-      <section class="page" id="page-activity">
-        <div class="section-toolbar"><div><h2>Activity</h2><p class="muted">One source of truth for every transaction.</p></div><button class="primary" data-open-add>＋ Add transaction</button></div>
-        <div class="filter-row"><input id="searchRecords" type="search" placeholder="Search description or category"><select id="statusFilter"><option value="all">All statuses</option><option>ACTUAL</option><option>TEST</option><option>VOID</option></select><select id="typeFilter"><option value="all">All types</option><option>income</option><option>expense</option><option>saving</option><option>investment</option><option>transfer</option><option>card_payment</option></select></div>
-        <div class="panel"><div id="allRecords" class="record-list"></div></div>
-      </section>
+  <section class="page" id="assetsPage">
+    <div class="page-head"><div><p class="eyebrow">NET WORTH</p><h1>สินทรัพย์</h1></div><button class="primary-btn" id="addAsset">＋ เพิ่มข้อมูล</button></div>
+    <div class="metric-grid"><article class="metric"><span>สินทรัพย์รวม</span><b id="assetTotal">฿0</b></article><article class="metric"><span>หนี้สินรวม</span><b id="debtTotal">฿0</b></article><article class="metric wide"><span>Net Worth</span><b id="netWorth">฿0</b></article></div>
+    <section class="panel"><div id="assetList" class="list"></div></section>
+  </section>
 
-      <section class="page" id="page-budget">
-        <div class="section-toolbar"><div><h2>Budget</h2><p class="muted">Actual spending is classified by payment method.</p></div></div>
-        <div class="metric-grid two"><article class="metric-card"><span class="metric-label">Cash budget actual</span><strong id="cashActualPage">฿0</strong><span class="metric-note">Cash-method expenses only</span></article><article class="metric-card"><span class="metric-label">Credit card budget actual</span><strong id="cardActualPage">฿0</strong><span class="metric-note">Card-method expenses only</span></article></div>
-        <article class="panel"><h3>Accounting rules</h3><ul class="rule-list"><li>TEST and VOID records are excluded from actual totals.</li><li>Cash budget includes only actual expenses paid by cash.</li><li>Credit-card budget includes only actual expenses paid by card.</li><li>Card settlement reduces cash / card liability; it is not a second expense.</li><li>Savings, investments and own-account transfers are not consumption expenses.</li></ul></article>
-      </section>
+  <section class="page" id="settingsPage">
+    <div class="page-head"><div><p class="eyebrow">DATA & CONTROL</p><h1>ตั้งค่าและข้อมูล</h1></div></div>
+    <section class="panel"><h2>สำรองและกู้คืนข้อมูล</h2><p>ข้อมูลเก็บไว้ในเบราว์เซอร์ของอุปกรณ์นี้ โปรดสำรองข้อมูลเป็นระยะ</p><div class="button-stack"><button class="primary-btn full" id="exportBtn">ดาวน์โหลด Backup JSON</button><label class="soft-btn file-btn">นำเข้า Backup JSON<input id="importFile" type="file" accept="application/json"></label></div><p class="warning">การนำเข้า Backup จะแทนที่ข้อมูล STARK 3.0 ปัจจุบัน ควร Export ก่อนทุกครั้ง</p></section>
+    <section class="panel"><h2>พื้นที่จัดเก็บ</h2><p id="storageInfo" class="muted"></p><button class="danger-btn" id="resetBtn">ล้างข้อมูล STARK 3.0 ในอุปกรณ์นี้</button></section>
+    <section class="panel"><h2>กติกาการคำนวณ</h2><ul class="rules"><li>ACTUAL เท่านั้นที่รวมในยอดจริง</li><li>PENDING, TEST และ VOID ไม่รวมในยอดจริง</li><li>รายจ่ายบัตรเครดิตรวมใน Card Budget</li><li>การชำระบัตรไม่ใช่รายจ่ายซ้ำ</li><li>ออม/ลงทุนแยกจากรายจ่ายเพื่อการบริโภค</li></ul></section>
+  </section>
+</main>
 
-      <section class="page" id="page-assets">
-        <div class="section-toolbar"><div><h2>Assets & Goals</h2><p class="muted">Track assets, liabilities and progress without mixing them into spending.</p></div></div>
-        <div class="empty-state"><div class="empty-icon">◈</div><h3>Asset register foundation</h3><p>Asset and liability records will be added through the structured register in the next build increment. No sample personal balances are preloaded.</p></div>
-      </section>
+<nav class="tabbar" aria-label="เมนูหลัก">
+  <button class="tab active" data-page="homePage"><span>⌂</span><small>หน้าหลัก</small></button>
+  <button class="tab" data-page="activityPage"><span>≡</span><small>รายการ</small></button>
+  <button class="tab add-tab" id="navAdd"><span>＋</span><small>บันทึก</small></button>
+  <button class="tab" data-page="budgetPage"><span>▤</span><small>งบประมาณ</small></button>
+  <button class="tab" data-page="assetsPage"><span>◫</span><small>สินทรัพย์</small></button>
+</nav>
 
-      <section class="page" id="page-data">
-        <div class="section-toolbar"><div><h2>Settings & Data</h2><p class="muted">Your V3 data is stored separately on this device.</p></div></div>
-        <div class="content-grid">
-          <article class="panel"><h3>Backup</h3><p class="muted">Export a JSON snapshot of V3 records.</p><button class="primary" id="exportBtn">↓ Export V3 JSON</button></article>
-          <article class="panel"><h3>Restore</h3><p class="muted">Restore a previously exported V3 JSON file. This replaces V3 data only after confirmation.</p><input type="file" id="importFile" accept="application/json"><button class="secondary" id="importBtn">↑ Preview / Restore</button><p id="importStatus" class="helper" role="status"></p></article>
-        </div>
-        <article class="panel warning-panel"><h3>V2 data protection</h3><p>STARK 3.0 does not access or clear the V2 storage key. Do not clear browser website data as a migration method. V2 migration requires a separately exported backup and a reviewed mapping plan.</p><p class="helper">V3 storage namespace: <code>stark_financial_os_v3</code></p></article>
-      </section>
-    </main>
-  </div>
+<dialog id="txDialog" class="sheet">
+<form id="txForm" method="dialog">
+  <div class="sheet-head"><div><p class="eyebrow">NEW ENTRY</p><h2 id="dialogTitle">เพิ่มรายการ</h2></div><button type="button" class="icon-btn" id="closeDialog">✕</button></div>
+  <input type="hidden" id="txId">
+  <label>ประเภทรายการ<select id="txType"><option value="expense">รายจ่าย</option><option value="income">รายรับ</option><option value="payment">ชำระบัตรเครดิต</option><option value="saving">ออม / ลงทุน</option><option value="transfer">โอนเงิน</option></select></label>
+  <label>จำนวนเงิน (บาท)<input id="txAmount" type="number" min="0.01" step="0.01" inputmode="decimal" required placeholder="0.00"></label>
+  <div class="two-fields"><label>วันที่<input id="txDate" type="date" required></label><label>สถานะ<select id="txStatus"><option>ACTUAL</option><option>PENDING</option><option>TEST</option><option>VOID</option></select></label></div>
+  <label id="categoryWrap">หมวดหมู่<input id="txCategory" required placeholder="เช่น อาหาร / เดินทาง"></label>
+  <label id="methodWrap">ช่องทางชำระ<select id="txMethod"><option value="cash">เงินสด</option><option value="bank">บัญชีธนาคาร</option><option value="card">บัตรเครดิต</option></select></label>
+  <label>หมายเหตุ (ไม่บังคับ)<input id="txNote" placeholder="รายละเอียดเพิ่มเติม"></label>
+  <button class="primary-btn full submit-btn" type="submit">บันทึกรายการ</button>
+</form>
+</dialog>
 
-  <nav class="mobile-nav" id="mobileNav" aria-label="Mobile navigation">
-    <button class="active" data-page="overview">◫<small>Home</small></button><button data-page="activity">↕<small>Activity</small></button><button data-page="budget">▤<small>Budget</small></button><button data-page="assets">◈<small>Assets</small></button><button data-page="data">⚙<small>Data</small></button>
-  </nav>
+<dialog id="budgetDialog" class="sheet"><form id="budgetForm" method="dialog"><div class="sheet-head"><h2>เพิ่มงบประมาณ</h2><button type="button" class="icon-btn" id="closeBudget">✕</button></div><input type="hidden" id="budgetMethod"><label>ชื่อหมวด<input id="budgetName" required placeholder="เช่น อาหาร / เดินทาง"></label><label>วงเงิน (บาท)<input id="budgetAmount" type="number" min="0" step="0.01" inputmode="decimal" required></label><button class="primary-btn full" type="submit">บันทึกงบ</button></form></dialog>
 
-  <dialog id="transactionDialog">
-    <form method="dialog" id="transactionForm" class="dialog-form">
-      <div class="dialog-head"><div><div class="eyebrow">NEW RECORD</div><h2>Add transaction</h2></div><button class="icon-button" value="cancel" aria-label="Close">×</button></div>
-      <label>Type<select id="txType"><option value="expense">Expense</option><option value="income">Income</option><option value="saving">Saving</option><option value="investment">Investment</option><option value="transfer">Transfer</option><option value="card_payment">Card payment</option></select></label>
-      <label>Description<input id="txDescription" required maxlength="90" placeholder="e.g. Groceries"></label>
-      <div class="form-grid"><label>Amount (THB)<input id="txAmount" type="number" min="0.01" step="0.01" required></label><label>Category<input id="txCategory" placeholder="e.g. Food"></label></div>
-      <label>Payment method<select id="txMethod"><option value="cash">Cash</option><option value="card">Credit card</option><option value="bank">Bank transfer</option><option value="internal">Own account</option></select></label>
-      <label>Record status<select id="txStatus"><option value="ACTUAL">ACTUAL</option><option value="TEST">TEST</option><option value="VOID">VOID</option></select></label>
-      <p class="helper">TEST records are excluded from actual totals. A card payment is not counted as another expense.</p>
-      <button class="primary full" id="saveTx" value="default">Save record</button>
-    </form>
-  </dialog>
-  <script src="app.js"></script>
-</body>
-</html>
+<dialog id="assetDialog" class="sheet"><form id="assetForm" method="dialog"><div class="sheet-head"><h2>เพิ่มสินทรัพย์ / หนี้สิน</h2><button type="button" class="icon-btn" id="closeAsset">✕</button></div><label>ประเภท<select id="assetKind"><option value="asset">สินทรัพย์</option><option value="debt">หนี้สิน</option></select></label><label>ชื่อรายการ<input id="assetName" required></label><label>มูลค่า (บาท)<input id="assetValue" type="number" min="0" step="0.01" required inputmode="decimal"></label><button class="primary-btn full" type="submit">บันทึก</button></form></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="./app.js" defer></script>
+</body></html>

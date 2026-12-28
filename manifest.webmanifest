@@ -1,9 +1,18 @@
 {
   "name": "STARK Financial OS 3.0",
   "short_name": "STARK",
-  "start_url": ".",
+  "description": "iPhone-first personal finance",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#F5F6F3",
   "theme_color": "#171B24",
-  "icons": []
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
 }
