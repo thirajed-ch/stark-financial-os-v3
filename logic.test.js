@@ -5,7 +5,7 @@ const source = fs.readFileSync(__dirname + '/../app.js', 'utf8').replace('init()
   migrateLegacyState, normalizeState, monthBudgetStats, getMonthBudget,
   addMonthBudgetIfMissing, syncClosedMonth, state:()=>state,
   setState:(v)=>{state=v;}, setMonth:(v)=>{selectedMonth=v;},
-  occurrencesForMonth, categoryState, validateBackup, syncClosedMonths, validDate, validMonth, openingClosing, closeMonth, renderCategoryCard, syncScheduleCompletion, reconcileClosedMonthsOnStartup, hasUnbudgetedCash
+  occurrencesForMonth, categoryState, validateBackup, syncClosedMonths, validDate, validMonth, openingClosing, closeMonth, renderCategoryCard, syncScheduleCompletion, reconcileClosedMonthsOnStartup, hasUnbudgetedCash, isBudgetedCategory, closedMonthHasUnbudgetedCash, hasUnbudgetedClosedCashPlan
 };\n})();`);
 if (source === fs.readFileSync(__dirname + '/../app.js','utf8')) throw new Error('Test export hook not found');
 if (!source.includes("const KEY = 'stark_financial_os_v3_core';") || !source.includes('const SCHEMA = 5;')) throw new Error('V3 storage namespace or schema unexpectedly changed');
@@ -128,12 +128,21 @@ const oldClosedCount=oldClosed.savingsLedger.length;if(t.reconcileClosedMonthsOn
 // A legacy month without a stored budget must not be populated from today's template.
 const noHistoricalBudget={schemaVersion:5,transactions:[],budgets:{},assets:[],plannedExpenses:[],completedSchedules:[],budgetTemplates:[{id:'new-template',name:'New Category',cashAmount:9000,cardAmount:0}],monthlyBudgets:{},savingsLedger:[{id:'keep-cash',month:'2026-07',categoryId:'old',categoryName:'Old',channel:'cash',amount:500}],monthlyClosings:{'2026-07':{id:'no-budget-close',month:'2026-07',status:'closed',transferAmount:500}}};
 t.setState(noHistoricalBudget);t.syncClosedMonth('2026-07');if(noHistoricalBudget.monthlyBudgets['2026-07']||noHistoricalBudget.savingsLedger.reduce((a,x)=>a+x.amount,0)!==500)throw new Error('Historical closing without budget was modified using current templates');
+// Closed months with unbudgeted Cash/Bank activity must preserve prior Savings and require review.
+const reviewState={schemaVersion:5,transactions:[{id:'review-tx',type:'expense',amount:250,date:'2027-02-10',status:'ACTUAL',category:'นอกงบ',method:'cash'}],budgets:{},assets:[],plannedExpenses:[],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{'2027-02':[{id:'review-food',name:'อาหาร',cashAmount:1000,cardAmount:0}]},savingsLedger:[{id:'review-ledger',month:'2027-02',categoryId:'review-food',categoryName:'อาหาร',channel:'cash',amount:750,kind:'surplus'}],monthlyClosings:{'2027-02':{id:'review-close',month:'2027-02',status:'closed',transferAmount:750,initialSyncDone:true}}};
+t.setState(reviewState);t.syncClosedMonth('2027-02');
+if(reviewState.monthlyClosings['2027-02'].needsReview!==true||reviewState.monthlyClosings['2027-02'].transferAmount!==750||reviewState.savingsLedger.filter(x=>x.channel==='cash').reduce((a,x)=>a+x.amount,0)!==750)throw new Error('Unbudgeted closed-month Cash/Bank should preserve prior Savings and flag review');
+// Unbudgeted Cash/Bank Planned in a closed month is detectable and must not silently adjust Savings.
+reviewState.transactions=[];reviewState.plannedExpenses=[{id:'review-plan',name:'รายการนอกงบ',category:'นอกงบ',amount:100,date:'2027-02-20',method:'cash',repeat:'once',status:'active'}];
+if(!t.closedMonthHasUnbudgetedCash('2027-02')||!t.hasUnbudgetedClosedCashPlan('review-plan'))throw new Error('Unbudgeted closed-month Planned was not detected');
+if(t.isBudgetedCategory('2027-02','อาหาร')!==true||t.isBudgetedCategory('2027-02','นอกงบ')!==false)throw new Error('Monthly category matching failed');
+
 // Completion follows the plan occurrence month even if the actual transaction date is edited into another month.
 t.setState({schemaVersion:5,transactions:[],budgets:{},assets:[],plannedExpenses:[],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{},savingsLedger:[],monthlyClosings:{}});
 t.syncScheduleCompletion({id:'travel-plan',month:'2027-05'},'expense','ACTUAL');if(!t.state().completedSchedules.includes('travel-plan|2027-05')||t.state().completedSchedules.includes('travel-plan|2027-06'))throw new Error('Planned occurrence completion used transaction date month instead of schedule month');
 t.syncScheduleCompletion({id:'travel-plan',month:'2027-05'},'income','ACTUAL');if(t.state().completedSchedules.includes('travel-plan|2027-05'))throw new Error('Non-expense transaction incorrectly completed a Planned Expense');
 t.syncScheduleCompletion({id:'travel-plan',month:'2027-05'},'expense','PENDING');if(t.state().completedSchedules.includes('travel-plan|2027-05'))throw new Error('Pending transaction incorrectly completed a Planned Expense');
-// 3.1.4: pending Planned reserves reduce the amount entering Savings.
+// 3.1.5: pending Planned reserves reduce the amount entering Savings.
 const plannedClose={schemaVersion:5,transactions:[{id:'pc-tx',type:'expense',amount:2000,date:'2027-03-03',status:'ACTUAL',category:'อาหาร',method:'cash'}],budgets:{},assets:[],plannedExpenses:[
   {id:'pc-cash',name:'ซื้อของ',category:'อาหาร',amount:3000,date:'2027-03-18',method:'cash',repeat:'once',status:'active'},
   {id:'pc-card',name:'สั่งอาหาร',category:'อาหาร',amount:500,date:'2027-03-20',method:'card',repeat:'once',status:'active'}
@@ -195,4 +204,4 @@ if(!t.validMonth('2027-02')||t.validMonth('2027-13')||!t.validDate('2027-02-28')
 const normalized=t.normalizeState(validBackup);
 if(normalized.schemaVersion!==5||normalized.monthlyBudgets['2027-04'][0].cashAmount!==100) throw new Error('Current-schema backup normalization changed data');
 
-console.log(JSON.stringify({status:'PASS',release:'3.1.4',schema:5,expected,forecast:{planned:forecast.planned,cashRemaining:forecast.forecastCashRemaining,cashOver:forecast.forecastCashOver,cardRemaining:forecast.forecastCardRemaining,cardOver:forecast.forecastCardOver,unbudgetedPlanned:forecast.unbudgetedPlanned},januaryExample:{budget:jan.total,planned:jan.planned,cashRemaining:jan.forecastCashRemaining,cardRemaining:jan.forecastCardRemaining},ledger,templateAllocation:next,schema4Recovery:row4},null,2));
+console.log(JSON.stringify({status:'PASS',release:'3.1.5',schema:5,expected,forecast:{planned:forecast.planned,cashRemaining:forecast.forecastCashRemaining,cashOver:forecast.forecastCashOver,cardRemaining:forecast.forecastCardRemaining,cardOver:forecast.forecastCardOver,unbudgetedPlanned:forecast.unbudgetedPlanned},januaryExample:{budget:jan.total,planned:jan.planned,cashRemaining:jan.forecastCashRemaining,cardRemaining:jan.forecastCardRemaining},ledger,templateAllocation:next,schema4Recovery:row4},null,2));

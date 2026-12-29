@@ -15,7 +15,7 @@ for (const match of js.matchAll(/\$\('([^']+)'\)/g)) {
 for (const asset of ['stark.css', 'app.js', 'manifest.webmanifest', 'icon.svg']) {
   if (!fs.existsSync(path.join(root, asset))) throw new Error(`Missing local asset: ${asset}`);
 }
-if (!html.includes('STARK Financial OS 3.1.4') || !html.includes('app.js?v=3.1.4')) {
+if (!html.includes('STARK Financial OS 3.1.5') || !html.includes('app.js?v=3.1.5')) {
   throw new Error('UI version/cache-busting version is inconsistent');
 }
 
@@ -64,7 +64,7 @@ const context = {
   setTimeout:()=>1, clearTimeout:()=>{}, confirm:()=>true,
 };
 context.globalThis=context;
-const instrumented = js.replace('init();\n})();', `globalThis.__STARK_TEST__={setState:v=>{state=v;},state:()=>state,setMonth:v=>{selectedMonth=v;},openingClosing,closeMonth,init};\n})();`);
+const instrumented = js.replace('init();\n})();', `globalThis.__STARK_TEST__={setState:v=>{state=v;},state:()=>state,setMonth:v=>{selectedMonth=v;},openingClosing,closeMonth,saveTransaction,init};\n})();`);
 if(instrumented===js) throw new Error('Could not instrument app bootstrap');
 vm.runInNewContext(instrumented, context, {filename:'app.js'});
 const upgradedAtStartup=JSON.parse(storage.get('stark_financial_os_v3_core'));
@@ -111,4 +111,10 @@ const unbudgetedCashState={schemaVersion:5,transactions:[],budgets:{},assets:[],
 context.__STARK_TEST__.setState(unbudgetedCashState);context.__STARK_TEST__.setMonth('2027-07');context.__STARK_TEST__.openingClosing();
 if(!elements.get('confirmClosingBtn').disabled) throw new Error('Close button should be disabled while unbudgeted Cash/Bank Planned exists');
 context.__STARK_TEST__.closeMonth();if(unbudgetedCashState.monthlyClosings['2027-07']) throw new Error('Unbudgeted Cash/Bank should block month closing');
+// An unbudgeted Cash/Bank Actual cannot be added to an already-closed month.
+const closedGuardState={schemaVersion:5,transactions:[],budgets:{},assets:[],plannedExpenses:[],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{'2027-08':[{id:'closed-food',name:'อาหาร',cashAmount:1000,cardAmount:0}]},savingsLedger:[],monthlyClosings:{'2027-08':{id:'closed-aug',month:'2027-08',status:'closed',transferAmount:1000}}};
+context.__STARK_TEST__.setState(closedGuardState);
+for(const [id,value] of Object.entries({txId:'',txType:'expense',txAmount:'100',txDate:'2027-08-10',txStatus:'ACTUAL',txCategory:'นอกงบ',txMethod:'cash',incomeClass:'regular',txNote:''})) elements.get(id).value=value;
+context.__STARK_TEST__.saveTransaction(null);
+if(closedGuardState.transactions.length!==0) throw new Error('Unbudgeted Cash/Bank Actual was allowed into a closed month');
 console.log(JSON.stringify({status:'PASS',htmlIds:ids.length,staticAssetChecks:4,bootstrap:'PASS',startupReconciliation:'PASS',closingUi:'PASS',closeMonth:'PASS',failedSaveRollback:'PASS',unbudgetedCashBlock:'PASS',transferAmount:4000}));
