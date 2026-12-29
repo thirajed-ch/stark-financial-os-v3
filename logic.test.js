@@ -6,7 +6,7 @@ const source = fs.readFileSync(__dirname + '/../app.js', 'utf8').replace('init()
   addMonthBudgetIfMissing, syncClosedMonth, state:()=>state,
   setState:(v)=>{state=v;}, setMonth:(v)=>{selectedMonth=v;},
   occurrencesForMonth, categoryState, validateBackup, syncClosedMonths, validDate, validMonth, openingClosing, closeMonth, renderCategoryCard, syncScheduleCompletion, reconcileClosedMonthsOnStartup, hasUnbudgetedCash, isBudgetedCategory, closedMonthHasUnbudgetedCash, hasUnbudgetedClosedCashPlan,
-  financialTotals, calculateRetirementProjection, validateRetirementAssumptions, goalMetrics, importWorkbookSeed, JARVIS_WORKBOOK_SEED, workbookActuals, renderMonthlyPlan
+  financialTotals, calculateRetirementProjection, validateRetirementAssumptions, goalMetrics, importWorkbookSeed, JARVIS_WORKBOOK_SEED, workbookActuals, renderMonthlyPlan, normalizeMonthlyPlans, normalizeUiPreferences, auditStateModels, syncPortfolioHoldingForAsset, recalculateMonthlyPlan, reconcilePortfolioHoldings, applyDashboardPreset, DASHBOARD_PRESETS
 };\n})();`);
 if (source === fs.readFileSync(__dirname + '/../app.js','utf8')) throw new Error('Test export hook not found');
 if (!source.includes("const KEY = 'stark_financial_os_v3_core';") || !source.includes('const SCHEMA = 5;')) throw new Error('V3 storage namespace or schema unexpectedly changed');
@@ -15,7 +15,7 @@ const context = {
   console, Date, Math, Number, String, Array, Object, Map, Set, JSON, Intl,
   setTimeout, clearTimeout,
   localStorage: {getItem:k=>storage.has(k)?storage.get(k):null, setItem:(k,v)=>storage.set(k,String(v))},
-  document: {getElementById:()=>({textContent:'',classList:{add(){},remove(){}}})},
+  document: {getElementById:()=>({textContent:'',classList:{add(){},remove(){}}}),querySelectorAll:()=>[]},
   crypto: {randomUUID:()=>`test-${Math.random().toString(16).slice(2)}`},
 };
 context.globalThis=context;
@@ -206,7 +206,27 @@ if(!t.validMonth('2027-02')||t.validMonth('2027-13')||!t.validDate('2027-02-28')
 const normalized=t.normalizeState(validBackup);
 if(normalized.schemaVersion!==5||normalized.monthlyBudgets['2027-04'][0].cashAmount!==100) throw new Error('Current-schema backup normalization changed data');
 
-console.log(JSON.stringify({status:'PASS',release:'4.0.0',schema:5,expected,forecast:{planned:forecast.planned,cashRemaining:forecast.forecastCashRemaining,cashOver:forecast.forecastCashOver,cardRemaining:forecast.forecastCardRemaining,cardOver:forecast.forecastCardOver,unbudgetedPlanned:forecast.unbudgetedPlanned},januaryExample:{budget:jan.total,planned:jan.planned,cashRemaining:jan.forecastCashRemaining,cardRemaining:jan.forecastCardRemaining},ledger,templateAllocation:next,schema4Recovery:row4},null,2));
+// 4.1.0 full model validation and relationship regression.
+const modelInput={schemaVersion:5,transactions:[],budgets:{},assets:[{id:'m-cash',kind:'asset',category:'cash',name:'Bank',value:1000}],plannedExpenses:[],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{},savingsLedger:[],monthlyClosings:{},portfolioHoldings:[{id:'m-hold',assetId:'m-cash',name:'Bank',category:'cash',reportedValue:1000}],goals:[{id:'m-goal',name:'Emergency Fund',targetAmount:5000,savedAmount:1000,targetDate:'2027-12-31'}],monthlyPlans:{'2027-01':{month:'2027-01',incomePlan:10000,lines:[{name:'Rent',amount:3000,group:'Fixed expense'}]}},retirementAssumptions:{currentAge:34,targetAge:55,startingCapital:800000,monthlyContribution:17000,annualReturn:.05,inflation:.025},workbookImportHistory:[],workbookMeta:null};
+if(t.validateBackup(modelInput)!==true)throw new Error('Complete model backup should validate');
+const normalizedModel=t.normalizeState(modelInput);
+if(!normalizedModel.monthlyPlans['2027-01'].lines[0].id)throw new Error('Monthly Plan lines must receive stable IDs on normalization');
+if(!normalizedModel.uiPreferences?.dashboard?.visible||!normalizedModel.uiPreferences?.dashboard?.collapsed||normalizedModel.uiPreferences.dashboard.preset!=='simple')throw new Error('Dashboard preferences model defaults missing');
+const invalidLine=JSON.parse(JSON.stringify(modelInput));invalidLine.monthlyPlans['2027-01'].lines[0].group='Unmapped';
+let lineRejected=false;try{t.validateBackup(invalidLine);}catch(_){lineRejected=true;}if(!lineRejected)throw new Error('Backup validation should reject an invalid Monthly Plan group');
+const invalidGoal=JSON.parse(JSON.stringify(modelInput));invalidGoal.goals[0].targetDate='2027-02-30';
+let goalRejected=false;try{t.validateBackup(invalidGoal);}catch(_){goalRejected=true;}if(!goalRejected)throw new Error('Backup validation should reject an impossible goal date');
+// Linked Portfolio is a projection of its source asset, not a second valuation source.
+t.setState(t.normalizeState(modelInput));let linkedAsset=t.state().assets[0];linkedAsset.value=1250;linkedAsset.name='Main Bank';t.syncPortfolioHoldingForAsset(linkedAsset);
+if(t.state().portfolioHoldings.length!==1||t.state().portfolioHoldings[0].name!=='Main Bank'||t.state().portfolioHoldings[0].reportedValue!==1250)throw new Error('Portfolio holding did not synchronize from its linked asset');
+linkedAsset.category='property';t.syncPortfolioHoldingForAsset(linkedAsset);if(t.state().portfolioHoldings.length!==0)throw new Error('Non-portfolio asset should not remain in Portfolio Holdings');
+linkedAsset.category='investment';t.syncPortfolioHoldingForAsset(linkedAsset);if(t.state().portfolioHoldings.length!==1)throw new Error('Eligible asset should re-enter Portfolio Holdings');
+// A VOID transaction must not prevent removal of a budget category.
+const voidCategoryState={schemaVersion:5,transactions:[{id:'void-old',type:'expense',amount:50,date:'2027-01-05',status:'VOID',category:'Unused',method:'cash'}],budgets:{},assets:[],plannedExpenses:[],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{'2027-01':[{id:'unused-cat',name:'Unused',cashAmount:100,cardAmount:0}]},savingsLedger:[],monthlyClosings:{},portfolioHoldings:[],goals:[],monthlyPlans:{},retirementAssumptions:null};
+t.setState(t.normalizeState(voidCategoryState));const removeVoid=t.removeMonthCategory('unused-cat','2027-01');if(!removeVoid.ok)throw new Error('VOID transaction should not block removal of an unused category');
+// Integrity diagnostics report dangling relationships instead of silently ignoring them.
+const dangling={...voidCategoryState,portfolioHoldings:[{id:'dangling',assetId:'missing-asset',name:'Broken link',category:'investment',reportedValue:100}]};t.setState(t.normalizeState(dangling));if(!t.auditStateModels().warnings.some(x=>x.includes('ไม่มีสินทรัพย์ต้นทาง')))throw new Error('Model integrity audit did not detect a dangling portfolio link');
+console.log(JSON.stringify({status:'PASS',release:'4.1.0',schema:5,expected,forecast:{planned:forecast.planned,cashRemaining:forecast.forecastCashRemaining,cashOver:forecast.forecastCashOver,cardRemaining:forecast.forecastCardRemaining,cardOver:forecast.forecastCardOver,unbudgetedPlanned:forecast.unbudgetedPlanned},januaryExample:{budget:jan.total,planned:jan.planned,cashRemaining:jan.forecastCashRemaining,cardRemaining:jan.forecastCardRemaining},ledger,templateAllocation:next,schema4Recovery:row4},null,2));
 
 // 3.1.7 UX/data-management regression tests.
 const visibility=[
@@ -267,7 +287,7 @@ const cf=t.monthCashflowSummary('2027-02');
 if(cf.income!==21500||cf.regularIncome!==20000||cf.specialIncome!==1500||cf.expense!==10000||cf.net!==11500) throw new Error(`Actual cashflow totals incorrect: ${JSON.stringify(cf)}`);
 if(cf.byCategory.length!==3||cf.byCategory[0].category!=='ค่าใช้จ่ายประจำวัน'||cf.byCategory[0].amount!==8000) throw new Error('Actual expense category breakdown is incorrect or includes void/non-expense records');
 
-// STARK 4.0.0 — JARVIS workbook integration regression coverage.
+// STARK 4.0.2 — JARVIS workbook integration regression coverage.
 const workbookState=t.normalizeState({schemaVersion:5,transactions:[],budgets:{},assets:[],plannedExpenses:[],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{},savingsLedger:[],monthlyClosings:{}});
 t.setState(workbookState);
 const workbookImport=t.importWorkbookSeed();
@@ -282,7 +302,8 @@ if(imported.monthlyPlans['2027-01'].consumptionExpensePlan!==35550||imported.mon
 if(imported.monthlyPlans['2027-02'].planSurplus!==-1550) throw new Error('February plan surplus mismatch');
 if(imported.goals.find(g=>g.name==='Wedding – Le Viva')?.targetDate!=='2028-01-21') throw new Error('Wedding Excel serial date conversion is incorrect');
 if(imported.goals.find(g=>g.name==='Wedding – Le Viva')?.fundingSource!=='Not assigned') throw new Error('Workbook goal funding-source status was not retained');
-if(t.importWorkbookSeed().ok) throw new Error('Duplicate workbook import was not blocked');
+const repeatImport=t.importWorkbookSeed();if(!repeatImport.ok||repeatImport.stats.assetsAdded!==0||repeatImport.stats.goalsAdded!==0||repeatImport.stats.monthlyPlansAdded!==0||t.state().assets.length!==8||t.state().workbookImportHistory.length!==1) throw new Error('Repeated workbook review should be idempotent and must not duplicate or overwrite existing records');
+const importedAudit=t.auditStateModels();if(importedAudit.warnings.length)throw new Error(`Imported Workbook models should reconcile cleanly: ${importedAudit.warnings.join('; ')}`);
 const projected=t.calculateRetirementProjection(imported.retirementAssumptions,2027);
 if(!projected.valid||projected.years!==21||projected.rows[0].age!==35||projected.rows[0].year!==2027||projected.rows.at(-1).age!==55||projected.rows.at(-1).year!==2047) throw new Error('Retirement horizon/age timeline must run 2027–2047, age 35–55');
 if(Math.abs(projected.projectedValue-9697665.63)>2) throw new Error(`Retirement projection changed unexpectedly: ${projected.projectedValue}`);
@@ -301,4 +322,17 @@ context.localStorage.setItem=()=>{throw new Error('simulated storage quota');};
 const failedImport=t.importWorkbookSeed();
 context.localStorage.setItem=restoreSet;
 if(failedImport.ok||t.state().assets.length!==0||t.state().workbookImportHistory.length!==0) throw new Error('Failed workbook import did not rollback in-memory state');
-console.log(JSON.stringify({status:'PASS',workbookImport:'PASS',assets:8,portfolioHoldings:7,goals:2,monthlyPlanMonths:2,netWorth:ft.netWorth,liquidity:ft.liquidity,marketAssets:ft.market,retirementProjection:Math.round(projected.projectedValue),retirementYears:projected.years,duplicateGuard:'PASS',preserveExistingAssets:'PASS',failedImportRollback:'PASS'}));
+console.log(JSON.stringify({status:'PASS',workbookImport:'PASS',assets:8,portfolioHoldings:7,goals:2,monthlyPlanMonths:2,netWorth:ft.netWorth,liquidity:ft.liquidity,marketAssets:ft.market,retirementProjection:Math.round(projected.projectedValue),retirementYears:projected.years,idempotentWorkbookReview:'PASS',preserveExistingAssets:'PASS',failedImportRollback:'PASS'}));
+
+// 4.1.0 full-model relationship and flexible-dashboard regression.
+const flexibleState={schemaVersion:5,transactions:[{id:'rel-tx',type:'expense',amount:100,date:'2027-01-03',status:'ACTUAL',category:'Food',method:'cash',scheduleId:'missing-plan'}],budgets:{},assets:[{id:'asset-cash',kind:'asset',category:'cash',name:'Bank',value:5000}],plannedExpenses:[],completedSchedules:['missing-plan|2027-01'],budgetTemplates:[{id:'tpl-food',name:'Food',cashAmount:100,cardAmount:0}],monthlyBudgets:{'2027-01':[{id:'budget-food',templateId:'missing-template',name:'Food',cashAmount:100,cardAmount:0}]},savingsLedger:[{id:'ledger-1',month:'2027-01',categoryId:'missing-category',categoryName:'Deleted category',channel:'cash',amount:50,kind:'surplus',closingId:'missing-close'}],monthlyClosings:{},portfolioHoldings:[{id:'holding-1',assetId:'asset-cash',name:'Bank',category:'cash',reportedValue:4000},{id:'holding-2',assetId:'asset-cash',name:'Bank duplicate',category:'cash',reportedValue:5000}],goals:[{id:'goal-1',name:'Goal',targetAmount:1000,savedAmount:1200}],monthlyPlans:{'2027-01':{month:'2027-01',incomePlan:1000,consumptionExpensePlan:200,totalOutflowPlan:200,planSurplus:800,lines:[{id:'line-a',name:'Food',amount:300,group:'Variable expense'},{id:'line-a',name:'Fund',amount:100,group:'Savings / investment'}]}},retirementAssumptions:{currentAge:34,targetAge:55,startingCapital:1000,monthlyContribution:100,annualReturn:.05,inflation:.02},workbookImportHistory:[{sourceId:'workbook-a'},{sourceId:'workbook-a'}]};
+t.setState(flexibleState);
+const relWarnings=t.auditStateModels().warnings.join(' | ');
+for(const phrase of ['อ้างถึง Planned ที่ไม่พบ','Completed Schedule อ้างถึง Planned ที่ไม่พบ','Template ที่ไม่พบ','Savings Ledger','Closing ที่ไม่พบ','มากกว่าหนึ่งรายการ','มูลค่า Portfolio','ยอดสะสมมากกว่า','รหัสรายการซ้ำ','ไม่ตรงกับรายการย่อย','Workbook Import History ซ้ำ'])if(!relWarnings.includes(phrase))throw new Error(`Model integrity audit failed to detect: ${phrase}; warnings=${relWarnings}`);
+const simplePrefs=t.normalizeUiPreferences(null);if(simplePrefs.dashboard.preset!=='simple'||simplePrefs.dashboard.visible.planned!==false||simplePrefs.dashboard.visible.modules!==true)throw new Error('Dashboard simple preset defaults are incorrect');
+const customPrefs=t.normalizeUiPreferences({dashboard:{preset:'custom',visible:{planned:true,networth:false},collapsed:{planned:false}}});if(customPrefs.dashboard.preset!=='custom'||customPrefs.dashboard.visible.planned!==true||customPrefs.dashboard.visible.cashflow!==true||customPrefs.dashboard.collapsed.planned!==false)throw new Error('Dashboard custom preferences did not merge safe defaults');
+if(t.DASHBOARD_PRESETS.full.planned!==true||t.DASHBOARD_PRESETS.wealth.cashflow!==false)throw new Error('Dashboard presets are incorrectly defined');
+const dashboardState={uiPreferences:t.normalizeUiPreferences(null)};t.setState(dashboardState);if(!t.applyDashboardPreset('wealth')||t.state().uiPreferences.dashboard.preset!=='wealth')throw new Error('Dashboard preset could not be saved');const beforePreset=JSON.stringify(t.state().uiPreferences);const restoreStorage=context.localStorage.setItem;context.localStorage.setItem=()=>{throw new Error('simulated quota');};const failedPreset=t.applyDashboardPreset('full');context.localStorage.setItem=restoreStorage;if(failedPreset!==false||JSON.stringify(t.state().uiPreferences)!==beforePreset)throw new Error('Dashboard preset save failure did not rollback preferences');
+const minimalPortfolioState={assets:[],portfolioHoldings:[]};t.setState(minimalPortfolioState);t.syncPortfolioHoldingForAsset({id:'new-cash',kind:'asset',category:'cash',name:'New Wallet',value:250});if(t.state().portfolioHoldings.length!==1)throw new Error('Portfolio sync should initialize an absent collection safely');
+const noDoubleCount={assets:[{id:'cash-1',kind:'asset',category:'cash',name:'Bank',value:1000},{id:'pvd-1',kind:'asset',category:'retirement',name:'PVD',value:800}],portfolioHoldings:[{id:'hold-1',assetId:'cash-1',name:'Bank',category:'cash',reportedValue:1000}]};t.setState(noDoubleCount);if(t.financialTotals().assets!==1800||t.financialTotals().portfolio!==1000||t.financialTotals().netWorth!==1800)throw new Error('Portfolio projection was double-counted in Net Worth');
+console.log(JSON.stringify({status:'PASS',modelRelationshipAudit:'PASS',dashboardPresets:'PASS',dashboardPreferencesNormalization:'PASS',portfolioCollectionRecovery:'PASS'}));

@@ -15,11 +15,11 @@ for (const match of js.matchAll(/\$\('([^']+)'\)/g)) {
 for (const asset of ['stark.css', 'app.js', 'manifest.webmanifest', 'icon.svg']) {
   if (!fs.existsSync(path.join(root, asset))) throw new Error(`Missing local asset: ${asset}`);
 }
-if (!html.includes('STARK Financial OS 4.0.0') || !html.includes('app.js?v=4.0.0') || !html.includes('stark.css?v=4.0.0')) {
+if (!html.includes('STARK Financial OS 4.1.0') || !html.includes('app.js?v=4.1.0') || !html.includes('stark.css?v=4.1.0')) {
   throw new Error('UI version/cache-busting version is inconsistent');
 }
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
-if (manifest.name !== 'STARK Financial OS 4.0.0') throw new Error('Manifest version is inconsistent');
+if (manifest.name !== 'STARK Financial OS 4.1.0') throw new Error('Manifest version is inconsistent');
 const css = fs.readFileSync(path.join(root, 'stark.css'), 'utf8');
 if (!css.includes('min-height:49px') || !css.includes('env(safe-area-inset-bottom)') || !css.includes('font-size:16px')) throw new Error('iPhone mobile UX styles are incomplete');
 if (!js.includes('validateRetirementAssumptions') || !js.includes('readRetirementInputs') || !js.includes('...(existingPlan||{})')) throw new Error('Retirement validation or Multi-date group preservation missing');
@@ -30,6 +30,9 @@ if (!html.includes('id="quickCategoryChoices"') || !html.includes('data-quick-ty
 }
 if (!html.includes('id="goalFundingSource"') || !html.includes('id="monthlyPlanPage"') || !html.includes('id="goalsPage"') || !html.includes('id="retirementPage"') || !html.includes('id="openWorkbookImportBtn"') || !html.includes('id="portfolioList"') || !html.includes('data-go="goalsPage"')) throw new Error('Financial OS 4.0 pages / workbook import UI are incomplete');
 if (!js.includes('JARVIS_WORKBOOK_SEED') || !js.includes('portfolioHoldings') || !js.includes('calculateRetirementProjection') || !js.includes('liabilitiesVerified:false')) throw new Error('Workbook integration / reconciliation protections are incomplete');
+if (!html.includes('id="dashboardViewSettings"') || !html.includes('data-dashboard-toggle="networth"') || !html.includes('id="dashboardExpandAllBtn"') || !html.includes('id="dashboardCollapseAllBtn"') || !html.includes('id="modelIntegrityCounts"')) throw new Error('Configurable Dashboard / model-integrity UI is incomplete');
+if (!js.includes('normalizeMonthlyPlans') || !js.includes('auditStateModels') || !js.includes('syncPortfolioHoldingForAsset') || !js.includes('lineIds.has')) throw new Error('Model normalization or relationship audit is incomplete');
+if (!html.includes('id="monthLineForm"') || !html.includes('id="monthlyPlanCsvFile"') || !js.includes('recalculateMonthlyPlan') || !js.includes('importMonthlyPlanCsv') || !js.includes('data-edit-month-line')) throw new Error('Monthly plan editing / CSV import controls are incomplete');
 if (!html.includes('id="showVoidedTransactions"') || !html.includes('id="removeMonthCategoryBtn"') || !js.includes('data-delete-tx=') || !js.includes('คืนรายการ') || !js.includes('row-action-menu') || html.includes('id="txStatus"') || js.includes('txStatus')) {
   throw new Error('Transaction management controls are incomplete');
 }
@@ -81,7 +84,7 @@ const context = {
   setTimeout:()=>1, clearTimeout:()=>{}, confirm:()=>true,
 };
 context.globalThis=context;
-const instrumented = js.replace('init();\n})();', `globalThis.__STARK_TEST__={setState:v=>{state=v;},state:()=>state,setMonth:v=>{selectedMonth=v;},month:()=>selectedMonth,openTransaction,openPlan,renderPlanEntry,renderMonthlyPlan,openingClosing,closeMonth,saveTransaction,init};\n})();`);
+const instrumented = js.replace('init();\n})();', `globalThis.__STARK_TEST__={setState:v=>{state=v;},state:()=>state,setMonth:v=>{selectedMonth=v;},month:()=>selectedMonth,openTransaction,openPlan,renderPlanEntry,renderMonthlyPlan,recalculateMonthlyPlan,importMonthlyPlanCsv,saveMonthlyPlanLine,openingClosing,closeMonth,saveTransaction,init};\n})();`);
 if(instrumented===js) throw new Error('Could not instrument app bootstrap');
 vm.runInNewContext(instrumented, context, {filename:'app.js'});
 const upgradedAtStartup=JSON.parse(storage.get('stark_financial_os_v3_core'));
@@ -183,11 +186,20 @@ if(closedGuardState.transactions.length!==0) throw new Error('Unbudgeted Cash/Ba
 const monthlyPlanState={schemaVersion:5,transactions:[],budgets:{},assets:[],plannedExpenses:[],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{},savingsLedger:[],monthlyClosings:{},monthlyPlans:{'2027-01':{month:'2027-01',incomePlan:52980,consumptionExpensePlan:35550,investmentPlan:17000,totalOutflowPlan:52550,planSurplus:430,lines:[{name:'Living',amount:35550,group:'Variable expense'},{name:'Invest',amount:17000,group:'Savings / investment'}]}}};
 context.__STARK_TEST__.setState(monthlyPlanState);elements.get('monthlyPlanMonth').value='2027-01';context.__STARK_TEST__.renderMonthlyPlan();
 let planHtml=elements.get('monthlyPlanContent').innerHTML;
-if(!planHtml.includes('ไม่มีข้อมูล Actual')||!planHtml.includes('฿52,550'))throw new Error('Monthly Plan must preserve NO ACTUALS and show total planned outflow');
+if(!planHtml.includes('ยังไม่มี Actual')||!planHtml.includes('฿52,550'))throw new Error('Monthly Plan must preserve NO ACTUALS and show total planned outflow');
 monthlyPlanState.transactions.push({id:'plan-income',type:'income',amount:52980,date:'2027-01-01',status:'ACTUAL'},{id:'plan-expense',type:'expense',amount:30000,date:'2027-01-02',status:'ACTUAL'},{id:'plan-saving',type:'saving',amount:17000,date:'2027-01-03',status:'ACTUAL'});
 context.__STARK_TEST__.renderMonthlyPlan();planHtml=elements.get('monthlyPlanContent').innerHTML;
 if(!planHtml.includes('฿47,000')||!planHtml.includes('฿5,980')||!planHtml.includes('฿-5,550'))throw new Error('Monthly Plan actual outflow / net / variance reconciliation is incorrect');
 
+
+
+// Monthly plan edits recalculate all dependent totals; CSV import validates and persists month rows.
+const editablePlan={month:'2027-01',incomePlan:10000,lines:[{name:'Rent',amount:4000,group:'Fixed expense'},{name:'Invest',amount:2000,group:'Savings / investment'}]};
+context.__STARK_TEST__.recalculateMonthlyPlan(editablePlan);
+if(editablePlan.consumptionExpensePlan!==4000||editablePlan.investmentPlan!==2000||editablePlan.totalOutflowPlan!==6000||editablePlan.planSurplus!==4000) throw new Error('Monthly plan totals did not reconcile after recalculation');
+const csvResult=context.__STARK_TEST__.importMonthlyPlanCsv('month,incomePlan,name,amount,group\n2027-03,12000,Internet,500,Fixed expense\n2027-03,12000,Fund,1000,Savings / investment');
+if(!csvResult.months.includes('2027-03')||context.__STARK_TEST__.state().monthlyPlans['2027-03'].totalOutflowPlan!==1500) throw new Error('Monthly plan CSV import did not save and calculate correctly');
+for(const [id,value] of Object.entries({monthLineMonth:'2027-03',monthLineIndex:'income',monthLineName:'รายรับตามแผน',monthLineAmount:'14000',monthLineGroup:'Fixed expense'}))elements.get(id).value=value;context.__STARK_TEST__.saveMonthlyPlanLine({preventDefault(){}});if(context.__STARK_TEST__.state().monthlyPlans['2027-03'].incomePlan!==14000||context.__STARK_TEST__.state().monthlyPlans['2027-03'].planSurplus!==12500)throw new Error('Editing monthly plan income did not recalculate surplus');
 
 // Editing a legacy PENDING entry must preserve its workflow status without exposing a technical status selector.
 const pendingEditState={schemaVersion:5,transactions:[{id:'pending-edit',type:'expense',amount:75,date:'2027-11-03',status:'PENDING',category:'อาหาร',method:'cash'}],budgets:{},assets:[],plannedExpenses:[],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{'2027-11':[{id:'pending-food',name:'อาหาร',cashAmount:500,cardAmount:0}]},savingsLedger:[],monthlyClosings:{}};
@@ -196,3 +208,18 @@ for(const [id,value] of Object.entries({txId:'pending-edit',txType:'expense',txA
 context.__STARK_TEST__.saveTransaction(pendingEditState.transactions[0]);
 if(pendingEditState.transactions[0].status!=='PENDING'||pendingEditState.transactions[0].amount!==80) throw new Error('Editing transaction changed its internal status unexpectedly');
 console.log(JSON.stringify({status:'PASS',htmlIds:ids.length,staticAssetChecks:4,bootstrap:'PASS',startupReconciliation:'PASS',closingUi:'PASS',closeMonth:'PASS',failedSaveRollback:'PASS',unbudgetedCashBlock:'PASS',transferAmount:4000,monthlyPlanRender:'PASS',multiDateRange:'PASS',groupIdPreservation:'PASS'}));
+
+// STARK 4.0.2 — additional flexibility surfaces must remain wired in the shipped UI.
+const shippedHtml=fs.readFileSync(__dirname + '/../index.html','utf8');
+const shippedApp=fs.readFileSync(__dirname + '/../app.js','utf8');
+for(const id of ['addMonthlyPlanMonthBtn','copyMonthlyPlanMonthBtn','monthlyPlanMonthDialog','monthlyPlanMonthForm','newMonthlyPlanMonth','copyMonthlyPlanFrom','assetClass','assetUnits','assetUnitLabel','assetValuationDate','assetNote']){
+  if(!shippedHtml.includes(`id=\"${id}\"`)) throw new Error(`Missing 4.0.2 flexibility control: ${id}`);
+}
+if(!shippedApp.includes('function createMonthlyPlanMonth')||!shippedApp.includes('function openMonthlyPlanMonthDialog')) throw new Error('Monthly Plan month creation/copy handlers are missing');
+if(!shippedApp.includes("mode:alreadyImported?'fill-missing':'initial'")) throw new Error('Workbook re-review history mode is missing');
+
+// 4.1.0 Dashboard presets, visibility controls and model audit panel are shipped in the document.
+for(const preset of ['simple','full','wealth'])if(!shippedHtml.includes(`data-dashboard-preset=\"${preset}\"`))throw new Error(`Missing Dashboard preset: ${preset}`);
+for(const section of ['networth','cashflow','allocation','forecast','categories','planned','recent','modules','trends'])if(!shippedHtml.includes(`data-dashboard-section=\"${section}\"`))throw new Error(`Missing Dashboard section: ${section}`);
+for(const id of ['dashboardExpandAllBtn','dashboardCollapseAllBtn','dashboardResetBtn','modelIntegrityStatus','modelIntegrityCounts','modelIntegrityWarnings'])if(!shippedHtml.includes(`id=\"${id}\"`))throw new Error(`Missing model/dashboard control: ${id}`);
+if(!shippedApp.includes('function applyDashboardPreset')||!shippedApp.includes('function auditStateModels'))throw new Error('Dashboard preset or full model audit logic is missing');
