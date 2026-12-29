@@ -1,0 +1,114 @@
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const root = path.resolve(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const js = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+
+const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(x => x[1]);
+const idSet = new Set(ids);
+if (idSet.size !== ids.length) throw new Error('Duplicate HTML id detected');
+for (const match of js.matchAll(/\$\('([^']+)'\)/g)) {
+  if (!idSet.has(match[1])) throw new Error(`app.js references missing HTML id: ${match[1]}`);
+}
+for (const asset of ['stark.css', 'app.js', 'manifest.webmanifest', 'icon.svg']) {
+  if (!fs.existsSync(path.join(root, asset))) throw new Error(`Missing local asset: ${asset}`);
+}
+if (!html.includes('STARK Financial OS 3.1.4') || !html.includes('app.js?v=3.1.4')) {
+  throw new Error('UI version/cache-busting version is inconsistent');
+}
+
+class FakeClassList {
+  constructor(){ this.values = new Set(); }
+  add(value){ this.values.add(value); }
+  remove(value){ this.values.delete(value); }
+  contains(value){ return this.values.has(value); }
+  toggle(value, force){
+    const next = force === undefined ? !this.values.has(value) : !!force;
+    if (next) this.values.add(value); else this.values.delete(value);
+    return next;
+  }
+}
+class FakeElement {
+  constructor(id){
+    this.id=id; this.value=''; this.textContent=''; this.innerHTML=''; this.hidden=false;
+    this.dataset={}; this.style={}; this.classList=new FakeClassList(); this.listeners={};
+    this.open=false; this.parentElement={hidden:false}; this.checked=false; this.disabled=false;
+  }
+  addEventListener(type,fn){ this.listeners[type]=fn; }
+  showModal(){ this.open=true; }
+  close(){ this.open=false; }
+}
+const elements = new Map(ids.map(id => [id, new FakeElement(id)]));
+const storage = new Map();
+const startupLegacy = {
+  schemaVersion:5, transactions:[{id:'upgrade-cash',type:'expense',amount:1200,date:'2026-08-05',status:'ACTUAL',category:'อาหาร',method:'cash'}],
+  budgets:{}, assets:[], plannedExpenses:[{id:'upgrade-plan',name:'ซื้อของ',category:'อาหาร',amount:700,date:'2026-08-20',method:'cash',repeat:'once',status:'active'}],
+  completedSchedules:[],budgetTemplates:[],monthlyBudgets:{'2026-08':[{id:'upgrade-food',name:'อาหาร',cashAmount:5000,cardAmount:3000}]},
+  savingsLedger:[{id:'upgrade-cash-ledger',month:'2026-08',categoryId:'upgrade-food',categoryName:'อาหาร',channel:'cash',amount:3800,kind:'surplus'},{id:'upgrade-card-ledger',month:'2026-08',categoryId:'upgrade-food',categoryName:'อาหาร',channel:'card',amount:3000,kind:'surplus'}],
+  monthlyClosings:{'2026-08':{id:'upgrade-close',month:'2026-08',status:'closed',initialSyncDone:true,transferAmount:6800}}
+};
+storage.set('stark_financial_os_v3_core',JSON.stringify(startupLegacy));
+const document = {
+  body: new FakeElement('body'),
+  getElementById(id){ return elements.get(id) || null; },
+  querySelectorAll(){ return []; },
+  createElement(tag){ return new FakeElement(tag); }
+};
+const context = {
+  console, Date, Math, Number, String, Array, Object, Map, Set, JSON, Intl,
+  document, window:{scrollTo(){}},
+  localStorage:{getItem:k=>storage.has(k)?storage.get(k):null,setItem:(k,v)=>storage.set(k,String(v))},
+  crypto:{randomUUID:()=>`smoke-${Math.random().toString(16).slice(2)}`},
+  setTimeout:()=>1, clearTimeout:()=>{}, confirm:()=>true,
+};
+context.globalThis=context;
+const instrumented = js.replace('init();\n})();', `globalThis.__STARK_TEST__={setState:v=>{state=v;},state:()=>state,setMonth:v=>{selectedMonth=v;},openingClosing,closeMonth,init};\n})();`);
+if(instrumented===js) throw new Error('Could not instrument app bootstrap');
+vm.runInNewContext(instrumented, context, {filename:'app.js'});
+const upgradedAtStartup=JSON.parse(storage.get('stark_financial_os_v3_core'));
+if(upgradedAtStartup.monthlyClosings['2026-08'].transferAmount!==3100||upgradedAtStartup.savingsLedger.filter(x=>x.channel==='card').reduce((s,x)=>s+x.amount,0)!==0) {
+  throw new Error('App startup did not reconcile old closed-month Savings Ledger');
+}
+context.__STARK_TEST__.init();
+
+// Exercise the real app bootstrap and first render against a minimal DOM shim.
+const state = {
+  schemaVersion:5, transactions:[
+    {id:'smoke-cash',type:'expense',amount:2500,date:'2027-05-03',status:'ACTUAL',category:'อาหาร',method:'cash'},
+    {id:'smoke-card',type:'expense',amount:1000,date:'2027-05-04',status:'ACTUAL',category:'อาหาร',method:'card'}
+  ], budgets:{}, assets:[], plannedExpenses:[
+    {id:'smoke-plan-cash',name:'ซื้อของ',category:'อาหาร',amount:3500,date:'2027-05-20',method:'cash',repeat:'once',status:'active'},
+    {id:'smoke-plan-card',name:'สั่งอาหาร',category:'อาหาร',amount:500,date:'2027-05-21',method:'card',repeat:'once',status:'active'}
+  ], completedSchedules:[], budgetTemplates:[],
+  monthlyBudgets:{'2027-05':[{id:'smoke-food',name:'อาหาร',cashAmount:10000,cardAmount:5000}]},
+  savingsLedger:[], monthlyClosings:{}
+};
+context.__STARK_TEST__.setState(state);
+context.__STARK_TEST__.setMonth('2027-05');
+context.__STARK_TEST__.openingClosing();
+const total = elements.get('closingTotal').textContent;
+if (total !== '฿4,000') throw new Error(`Closing UI displays wrong Cash Savings amount: ${total}`);
+const rows = elements.get('closingRows').innerHTML;
+if (!rows.includes('Planned ฿3,500') || !rows.includes('Credit Card · ไม่โอนเข้า Savings')) {
+  throw new Error('Closing UI does not clearly show Planned reserve / non-transferable card balance');
+}
+context.__STARK_TEST__.closeMonth();
+if (state.monthlyClosings['2027-05'].transferAmount !== 4000) {
+  throw new Error('Close month did not persist planned-aware Cash Savings amount');
+}
+// A failed localStorage write must not leave a phantom closed month in memory.
+const quotaState={schemaVersion:5,transactions:[],budgets:{},assets:[],plannedExpenses:[],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{'2027-06':[{id:'quota-food',name:'อาหาร',cashAmount:1000,cardAmount:0}]},savingsLedger:[],monthlyClosings:{}};
+context.__STARK_TEST__.setState(quotaState);context.__STARK_TEST__.setMonth('2027-06');
+const originalSet= context.localStorage.setItem;
+context.localStorage.setItem=()=>{throw new Error('simulated quota');};
+context.__STARK_TEST__.closeMonth();
+if (context.__STARK_TEST__.state().monthlyClosings['2027-06']) throw new Error('Failed save left a phantom closing in memory');
+context.localStorage.setItem=originalSet;
+// Unbudgeted Cash/Bank expenses must block closing instead of overstating Savings.
+const unbudgetedCashState={schemaVersion:5,transactions:[],budgets:{},assets:[],plannedExpenses:[{id:'unbudgeted-cash-plan',name:'รายการนอกงบ',category:'หมวดที่ไม่มี',amount:300,date:'2027-07-20',method:'cash',repeat:'once',status:'active'}],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{'2027-07':[{id:'budgeted-food',name:'อาหาร',cashAmount:1000,cardAmount:0}]},savingsLedger:[],monthlyClosings:{}};
+context.__STARK_TEST__.setState(unbudgetedCashState);context.__STARK_TEST__.setMonth('2027-07');context.__STARK_TEST__.openingClosing();
+if(!elements.get('confirmClosingBtn').disabled) throw new Error('Close button should be disabled while unbudgeted Cash/Bank Planned exists');
+context.__STARK_TEST__.closeMonth();if(unbudgetedCashState.monthlyClosings['2027-07']) throw new Error('Unbudgeted Cash/Bank should block month closing');
+console.log(JSON.stringify({status:'PASS',htmlIds:ids.length,staticAssetChecks:4,bootstrap:'PASS',startupReconciliation:'PASS',closingUi:'PASS',closeMonth:'PASS',failedSaveRollback:'PASS',unbudgetedCashBlock:'PASS',transferAmount:4000}));
