@@ -419,6 +419,38 @@ function iconForTransaction(t) {
   if (t.type==='transfer') return '🔁';
   return iconFor(t.category);
 }
+function monthlyPlanLinePresentation(name,group) {
+  const value=String(name||'').toLocaleLowerCase();
+  const rules=[
+    [/life\s*insurance|ประกันชีวิต/,'🛡️','ประกันชีวิต'],
+    [/car\s*insurance|ประกันรถ|ประกันภัยรถ/,'🚗','ประกันรถยนต์'],
+    [/health\s*insurance|ประกันสุขภาพ|ค่ารักษา|medical|doctor|โรงพยาบาล/,'🩺','สุขภาพและการรักษา'],
+    [/insurance|ประกัน/,'🛡️','ประกันภัย'],
+    [/mobile\s*internet|โทรศัพท์|มือถือ|ค่าโทร|sim|mobile/,'📱','มือถือและเครือข่าย'],
+    [/home\s*internet|broadband|wifi|wi-?fi|อินเทอร์เน็ตบ้าน|เน็ตบ้าน/,'🌐','อินเทอร์เน็ตบ้าน'],
+    [/internet|อินเทอร์เน็ต|อินเตอร์เน็ต|ค่าเน็ต/,'📶','อินเทอร์เน็ต'],
+    [/netflix|streaming|disney|youtube premium|spotify|สมาชิก|subscription/,'🎬','สมาชิกและสตรีมมิง'],
+    [/fitness|gym|ฟิตเนส|ออกกำลัง|กีฬา/,'🏋️','ฟิตเนสและกีฬา'],
+    [/family|ครอบครัว|ช่วยเหลือ|แม่|พ่อ/,'❤️','ครอบครัว'],
+    [/fuel|gasoline|petrol|น้ำมัน|เติมน้ำมัน/,'⛽','เชื้อเพลิง'],
+    [/car|vehicle|รถยนต์|รถ/,'🚗','ยานพาหนะ'],
+    [/rent|mortgage|condo|housing|บ้าน|ที่อยู่อาศัย|ค่าส่วนกลาง/,'🏠','ที่อยู่อาศัย'],
+    [/electric|electricity|ไฟฟ้า|ค่าไฟ/,'💡','ค่าไฟฟ้า'],
+    [/water|ค่าน้ำ/,'💧','ค่าน้ำ'],
+    [/food|meal|กิน|อาหาร|ค่าใช้จ่ายประจำวัน|daily spending/,'🍜','อาหารและค่าใช้จ่ายประจำวัน'],
+    [/shopping|shop|ช้อป|ซื้อของ/,'🛍️','ช้อปปิง'],
+    [/travel|trip|เที่ยว|ท่องเที่ยว|โรงแรม|ที่พัก/,'✈️','ท่องเที่ยว'],
+    [/transport|commute|เดินทาง|bts|รถไฟ|ขนส่ง/,'🚆','การเดินทาง'],
+    [/gold|ทองคำ|ทอง/,'🪙','ทองคำ'],
+    [/pvd|provident|กองทุนสำรองเลี้ยงชีพ/,'🏦','กองทุนสำรองเลี้ยงชีพ'],
+    [/k-us|fund|mutual fund|กองทุน|voo|tsm|spcx|ลงทุน|investment/,'📈','การลงทุน'],
+    [/saving|ออม|เงินสำรอง|เงินฉุกเฉิน/,'🐷','เงินออม']
+  ];
+  for(const [pattern,icon,label] of rules)if(pattern.test(value))return {icon,label};
+  if(group==='Savings / investment')return {icon:'📈',label:'ออม / ลงทุน'};
+  if(group==='Fixed expense')return {icon:'📌',label:'ค่าใช้จ่ายประจำ'};
+  return {icon:'🧺',label:'ค่าใช้จ่ายผันแปร'};
+}
 function actual(t) { return String(t.status||'ACTUAL').toUpperCase()==='ACTUAL'; }
 function visibleTransaction(t,includeVoided=false) { return includeVoided||String(t.status||'ACTUAL').toUpperCase()!=='VOID'; }
 function monthTransactions(month=selectedMonth) { return state.transactions.filter(t=>t.date?.slice(0,7)===month); }
@@ -919,16 +951,17 @@ function renderMonthlyPlan() {
   const actuals=workbookActuals(month),hasActual=actuals.count>0;
   const actualOutflow=round2(actuals.expense+actuals.saving),actualNet=round2(actuals.income-actualOutflow),outflowVariance=round2(actualOutflow-plan.totalOutflowPlan);
   const fixed=plan.lines.filter(x=>x.group==='Fixed expense'),variable=plan.lines.filter(x=>x.group==='Variable expense'),saving=plan.lines.filter(x=>x.group==='Savings / investment');
-  const renderLines=(lines,group)=>lines.map(line=>{return `<article class="simple-row"><span class="row-icon">${group==='Savings / investment'?'📈':group==='Fixed expense'?'🧾':'🛒'}</span><span class="row-main"><b>${escapeHtml(line.name)}</b><small>${escapeHtml(line.group)}</small></span><span class="row-value"><b>${money(line.amount)}</b><span class="plan-line-actions"><button class="mini-link" data-edit-month-line="${escapeHtml(line.id)}" data-month="${month}">แก้ไข</button><button class="mini-link danger-text" data-delete-month-line="${escapeHtml(line.id)}" data-month="${month}">ลบ</button></span></span></article>`;}).join('')||'<div class="empty">ยังไม่มีรายการในกลุ่มนี้</div>';
+  const renderLines=(lines,group)=>lines.map(line=>{const meta=monthlyPlanLinePresentation(line.name,group),safeName=escapeHtml(line.name),safeId=escapeHtml(line.id);return `<article class="monthly-plan-line"><div class="monthly-plan-line-main"><span class="monthly-plan-line-icon" aria-hidden="true">${meta.icon}</span><span class="monthly-plan-line-copy"><b>${safeName}</b><small>${meta.label}</small></span><span class="monthly-plan-line-amount"><b>${money(line.amount)}</b></span></div><div class="monthly-plan-line-actions"><button type="button" class="plan-action-btn" data-edit-month-line="${safeId}" data-month="${month}" aria-label="แก้ไข ${safeName}" title="แก้ไขรายการ"><span aria-hidden="true">✎</span>แก้ไข</button><button type="button" class="plan-action-btn is-delete" data-delete-month-line="${safeId}" data-month="${month}" aria-label="ลบ ${safeName}" title="ลบรายการ"><span aria-hidden="true">×</span>ลบ</button></div></article>`;}).join('')||'<div class="empty">ยังไม่มีรายการในกลุ่มนี้ · กด “เพิ่มรายการ” เพื่อเริ่มต้น</div>';
+  const renderGroup=(title,icon,lines,group,open=false)=>`<details class="plan-expand-card plan-group-card" ${open?'open':''}><summary><span class="plan-group-label"><span class="plan-group-icon" aria-hidden="true">${icon}</span><span><b>${title}</b><small>${lines.length} รายการ</small></span></span><span class="plan-group-total"><b>${money(lines.reduce((sum,x)=>sum+Number(x.amount||0),0))}</b></span></summary><div class="monthly-plan-line-list">${renderLines(lines,group)}</div></details>`;
   $('monthlyPlanContent').innerHTML=`
     <div class="plan-source-note">ข้อมูลแผนจาก JARVIS Workbook · ${escapeHtml(month)} · ${hasActual?'มี Actual จาก STARK Transactions':'ยังไม่มี Actual ที่บันทึกจริง'}</div>
     <div class="plan-total-outflow"><span>เงินไหลออกตามแผนรวม</span><b>${money(plan.totalOutflowPlan)}</b></div>
     <div class="plan-quick-summary"><div><small>รายรับตามแผน</small><b>${money(plan.incomePlan)}</b><button class="mini-link" data-edit-month-income="${month}">แก้ไขรายรับ</button></div><div><small>เงินเหลือตามแผน</small><b class="${plan.planSurplus<0?'is-negative':'is-positive'}">${money(plan.planSurplus)}</b></div></div>
     <details class="plan-expand-card"><summary><span>ดูผลจริงเทียบแผน</span><span class="plan-summary-hint">${hasActual?'มีข้อมูล Actual':'ยังไม่มี Actual'}　⌄</span></summary><div class="plan-actual-outflow"><div><small>เงินไหลออกจริง</small><b>${hasActual?money(actualOutflow):'—'}</b></div><div><small>รายรับจริง − เงินไหลออกจริง</small><b class="${hasActual&&actualNet<0?'is-negative':'is-positive'}">${hasActual?money(actualNet):'—'}</b></div><div><small>Actual − Plan</small><b class="${hasActual&&outflowVariance>0?'is-negative':'is-positive'}">${hasActual?money(outflowVariance):'—'}</b></div></div><div class="financial-kpi-grid"><article><small>รายรับตามแผน</small><b>${money(plan.incomePlan)}</b><span>${hasActual?`Actual ${money(actuals.income)}`:'Actual — ไม่มีข้อมูล'}</span></article><article><small>ค่าใช้จ่ายบริโภคตามแผน</small><b>${money(plan.consumptionExpensePlan)}</b><span>${hasActual?`Actual ${money(actuals.expense)}`:'Actual — ไม่มีข้อมูล'}</span></article><article><small>ออม / ลงทุนตามแผน</small><b>${money(plan.investmentPlan)}</b><span>${hasActual?`Actual ${money(actuals.saving)}`:'Actual — ไม่มีข้อมูล'}</span></article><article class="${plan.planSurplus<0?'is-negative':'is-positive'}"><small>เงินเหลือตามแผน</small><b>${money(plan.planSurplus)}</b><span>รายรับ − ค่าใช้จ่าย − ออม/ลงทุน</span></article></div></details>
-    <section class="plan-lines-section"><div class="section-head"><div><h2>รายละเอียดแผนรายเดือน</h2><p>แตะแก้ไขรายการเพื่อปรับข้อมูลและคำนวณยอดใหม่</p></div><button class="primary-btn compact" id="addMonthPlanLineBtn">＋ เพิ่มรายการ</button></div>
-    <details class="plan-expand-card" open><summary><span>ค่าใช้จ่ายประจำ</span><b>${money(fixed.reduce((a,x)=>a+x.amount,0))}　⌄</b></summary><div class="simple-list">${renderLines(fixed,'Fixed expense')}</div></details>
-    <details class="plan-expand-card"><summary><span>ค่าใช้จ่ายผันแปร</span><b>${money(variable.reduce((a,x)=>a+x.amount,0))}　⌄</b></summary><div class="simple-list">${renderLines(variable,'Variable expense')}</div></details>
-    <details class="plan-expand-card"><summary><span>ออม / ลงทุน</span><b>${money(saving.reduce((a,x)=>a+x.amount,0))}　⌄</b></summary><div class="simple-list">${renderLines(saving,'Savings / investment')}</div></details></section>
+    <section class="plan-lines-section"><div class="section-head"><div><h2>รายการในแผนเดือนนี้</h2><p>${plan.lines.length} รายการ · แยกตามประเภท · แตะเพื่อขยายรายละเอียด</p></div><button class="primary-btn compact" id="addMonthPlanLineBtn">＋ เพิ่มรายการ</button></div>
+    ${renderGroup('ค่าใช้จ่ายประจำ','📌',fixed,'Fixed expense',true)}
+    ${renderGroup('ค่าใช้จ่ายผันแปร','🧺',variable,'Variable expense')}
+    ${renderGroup('ออม / ลงทุน','📈',saving,'Savings / investment')}</section>
     <div class="plan-reconciliation-note"><b>วิธีอ่านตัวเลข</b><p>Actual คือธุรกรรมที่บันทึกจริงใน STARK เท่านั้น ส่วน Plan คือวงเงินที่ตั้งไว้ การแก้ไขแผนจะไม่สร้างธุรกรรม Actual และไม่เปลี่ยนยอดเงินในบัญชีหรือพอร์ตโดยอัตโนมัติ</p></div>`;
 }
 function openMonthlyPlanMonthDialog() {

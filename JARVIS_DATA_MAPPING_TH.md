@@ -89,3 +89,9 @@ Starting capital is a retirement/investment projection input and is not added as
 - Imported Monthly Plan lines receive stable IDs and derived totals are recalculated from line items before saving.
 - Dashboard visibility, disclosure states, and view preset are stored in `uiPreferences`; this does not alter accounting data.
 - Use `MODEL_AUDIT_TH.md` for the complete model inventory, relationships, validation rules, and calculation definitions.
+
+## STARK 4.1.1 — Monthly Plan presentation update
+- Monthly Plan lines are presented as separate cards with per-item semantic icon and Thai descriptor.
+- Fixed / Variable / Savings groups show item count and subtotal, and remain collapsible.
+- Edit and delete controls have accessible labels and mobile-sized targets.
+- This is a presentation-only update: no data-model fields or financial calculation rules changed.

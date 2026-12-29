@@ -1,3 +1,18 @@
+# STARK Personal Financial OS 4.1.1
+
+STARK 4.1.1 ปรับการนำเสนอรายการใน Monthly Plan ให้ดูง่ายขึ้นบน iPhone โดยคง Data Model, Local Storage Key และ Schema เดิมจาก 4.1.0
+
+## STARK 4.1.1 — Monthly Plan Visual Refinement
+- เปลี่ยนรายการย่อยจากแถวแบบข้อความแน่น ๆ เป็นการ์ดรายการแยกกัน อ่านชื่อและยอดเงินได้ชัดขึ้น
+- แยกไอคอนตามความหมายของรายการ เช่น ประกันชีวิต, ประกันรถยนต์, มือถือ, อินเทอร์เน็ตบ้าน, Streaming, Fitness, ครอบครัว, น้ำมัน, ทองคำ และการลงทุน
+- เปลี่ยนชื่อกลุ่มเป็นภาษาไทย และแสดงจำนวนรายการกับยอดรวมในหัวข้อที่ยุบ/ขยายได้
+- ปรับปุ่มแก้ไข/ลบให้มีพื้นที่สัมผัสเหมาะกับ iPhone พร้อม accessible labels และ title
+- คง flow เพิ่ม/แก้ไข/ลบรายการและการคำนวณยอดรวมเดิม ไม่สร้าง Actual จาก Plan
+- คง Local Storage Key `stark_financial_os_v3_core` และ Schema 5
+
+## การอัปเกรด
+แตก ZIP แล้วอัปโหลดไฟล์ระดับ Root ทับ Repository เดิมได้ ไม่ต้องล้าง Local Storage และควร Export Backup JSON ก่อนทุกครั้ง
+
 # STARK Personal Financial OS 4.1.0
 
 STARK 4.1.0 ต่อยอดจาก STARK 4.0.2 โดยเพิ่มโมดูลการเงินจาก JARVIS_STARK_FINAL_AUDITED_2027 และคงประสบการณ์ใช้งานแบบ iPhone-first
