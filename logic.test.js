@@ -5,7 +5,8 @@ const source = fs.readFileSync(__dirname + '/../app.js', 'utf8').replace('init()
   migrateLegacyState, normalizeState, monthBudgetStats, monthCashflowSummary, getMonthBudget, visibleTransaction, renameBudgetCategory, removeMonthCategory, transactionRow,
   addMonthBudgetIfMissing, syncClosedMonth, state:()=>state,
   setState:(v)=>{state=v;}, setMonth:(v)=>{selectedMonth=v;},
-  occurrencesForMonth, categoryState, validateBackup, syncClosedMonths, validDate, validMonth, openingClosing, closeMonth, renderCategoryCard, syncScheduleCompletion, reconcileClosedMonthsOnStartup, hasUnbudgetedCash, isBudgetedCategory, closedMonthHasUnbudgetedCash, hasUnbudgetedClosedCashPlan
+  occurrencesForMonth, categoryState, validateBackup, syncClosedMonths, validDate, validMonth, openingClosing, closeMonth, renderCategoryCard, syncScheduleCompletion, reconcileClosedMonthsOnStartup, hasUnbudgetedCash, isBudgetedCategory, closedMonthHasUnbudgetedCash, hasUnbudgetedClosedCashPlan,
+  financialTotals, calculateRetirementProjection, validateRetirementAssumptions, goalMetrics, importWorkbookSeed, JARVIS_WORKBOOK_SEED, workbookActuals, renderMonthlyPlan
 };\n})();`);
 if (source === fs.readFileSync(__dirname + '/../app.js','utf8')) throw new Error('Test export hook not found');
 if (!source.includes("const KEY = 'stark_financial_os_v3_core';") || !source.includes('const SCHEMA = 5;')) throw new Error('V3 storage namespace or schema unexpectedly changed');
@@ -14,6 +15,7 @@ const context = {
   console, Date, Math, Number, String, Array, Object, Map, Set, JSON, Intl,
   setTimeout, clearTimeout,
   localStorage: {getItem:k=>storage.has(k)?storage.get(k):null, setItem:(k,v)=>storage.set(k,String(v))},
+  document: {getElementById:()=>({textContent:'',classList:{add(){},remove(){}}})},
   crypto: {randomUUID:()=>`test-${Math.random().toString(16).slice(2)}`},
 };
 context.globalThis=context;
@@ -204,7 +206,7 @@ if(!t.validMonth('2027-02')||t.validMonth('2027-13')||!t.validDate('2027-02-28')
 const normalized=t.normalizeState(validBackup);
 if(normalized.schemaVersion!==5||normalized.monthlyBudgets['2027-04'][0].cashAmount!==100) throw new Error('Current-schema backup normalization changed data');
 
-console.log(JSON.stringify({status:'PASS',release:'3.3.2',schema:5,expected,forecast:{planned:forecast.planned,cashRemaining:forecast.forecastCashRemaining,cashOver:forecast.forecastCashOver,cardRemaining:forecast.forecastCardRemaining,cardOver:forecast.forecastCardOver,unbudgetedPlanned:forecast.unbudgetedPlanned},januaryExample:{budget:jan.total,planned:jan.planned,cashRemaining:jan.forecastCashRemaining,cardRemaining:jan.forecastCardRemaining},ledger,templateAllocation:next,schema4Recovery:row4},null,2));
+console.log(JSON.stringify({status:'PASS',release:'4.0.0',schema:5,expected,forecast:{planned:forecast.planned,cashRemaining:forecast.forecastCashRemaining,cashOver:forecast.forecastCashOver,cardRemaining:forecast.forecastCardRemaining,cardOver:forecast.forecastCardOver,unbudgetedPlanned:forecast.unbudgetedPlanned},januaryExample:{budget:jan.total,planned:jan.planned,cashRemaining:jan.forecastCashRemaining,cardRemaining:jan.forecastCardRemaining},ledger,templateAllocation:next,schema4Recovery:row4},null,2));
 
 // 3.1.7 UX/data-management regression tests.
 const visibility=[
@@ -264,3 +266,39 @@ t.setState(cashflowCase);t.setMonth('2027-02');
 const cf=t.monthCashflowSummary('2027-02');
 if(cf.income!==21500||cf.regularIncome!==20000||cf.specialIncome!==1500||cf.expense!==10000||cf.net!==11500) throw new Error(`Actual cashflow totals incorrect: ${JSON.stringify(cf)}`);
 if(cf.byCategory.length!==3||cf.byCategory[0].category!=='ค่าใช้จ่ายประจำวัน'||cf.byCategory[0].amount!==8000) throw new Error('Actual expense category breakdown is incorrect or includes void/non-expense records');
+
+// STARK 4.0.0 — JARVIS workbook integration regression coverage.
+const workbookState=t.normalizeState({schemaVersion:5,transactions:[],budgets:{},assets:[],plannedExpenses:[],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{},savingsLedger:[],monthlyClosings:{}});
+t.setState(workbookState);
+const workbookImport=t.importWorkbookSeed();
+if(!workbookImport.ok) throw new Error(`Workbook import failed: ${workbookImport.message}`);
+const imported=t.state(),ft=t.financialTotals();
+if(imported.assets.length!==8) throw new Error(`Expected 8 workbook assets, got ${imported.assets.length}`);
+if(imported.portfolioHoldings.length!==7) throw new Error(`PVD must remain outside self-directed portfolio; got ${imported.portfolioHoldings.length} holdings`);
+if(imported.goals.length!==2||Object.keys(imported.monthlyPlans).length!==2||!imported.retirementAssumptions) throw new Error('Workbook goals/monthly plans/retirement assumptions were not imported');
+if(ft.assets!==2849900||ft.debts!==0||ft.netWorth!==2849900||ft.liquidity!==1061000||ft.market!==988900||ft.portfolio!==2049900) throw new Error(`Workbook totals mismatch: ${JSON.stringify(ft)}`);
+if(imported.transactions.length!==0) throw new Error('Workbook import must not fabricate Actual transactions');
+if(imported.monthlyPlans['2027-01'].consumptionExpensePlan!==35550||imported.monthlyPlans['2027-01'].investmentPlan!==17000||imported.monthlyPlans['2027-01'].totalOutflowPlan!==52550||imported.monthlyPlans['2027-01'].planSurplus!==430) throw new Error('January plan classification or math is incorrect');
+if(imported.monthlyPlans['2027-02'].planSurplus!==-1550) throw new Error('February plan surplus mismatch');
+if(imported.goals.find(g=>g.name==='Wedding – Le Viva')?.targetDate!=='2028-01-21') throw new Error('Wedding Excel serial date conversion is incorrect');
+if(imported.goals.find(g=>g.name==='Wedding – Le Viva')?.fundingSource!=='Not assigned') throw new Error('Workbook goal funding-source status was not retained');
+if(t.importWorkbookSeed().ok) throw new Error('Duplicate workbook import was not blocked');
+const projected=t.calculateRetirementProjection(imported.retirementAssumptions,2027);
+if(!projected.valid||projected.years!==21||projected.rows[0].age!==35||projected.rows[0].year!==2027||projected.rows.at(-1).age!==55||projected.rows.at(-1).year!==2047) throw new Error('Retirement horizon/age timeline must run 2027–2047, age 35–55');
+if(Math.abs(projected.projectedValue-9697665.63)>2) throw new Error(`Retirement projection changed unexpectedly: ${projected.projectedValue}`);
+if(t.validateRetirementAssumptions({...imported.retirementAssumptions,inflation:0.51}).valid) throw new Error('Retirement inflation above the calculator limit must be rejected');
+if(!t.validateRetirementAssumptions({...imported.retirementAssumptions,inflation:0.5}).valid) throw new Error('Retirement inflation at the 50% boundary should be accepted');
+if(t.validateRetirementAssumptions({...imported.retirementAssumptions,annualReturn:0.51}).valid) throw new Error('Retirement return above the calculator limit must be rejected');
+if(t.workbookActuals('2027-01').count!==0) throw new Error('Blank Workbook actuals must remain NO ACTUALS');
+const existingState=t.normalizeState({schemaVersion:5,transactions:[],budgets:{},assets:[{id:'existing-egat',kind:'asset',category:'cash',name:'EGAT Cooperative Savings',value:1200000}],plannedExpenses:[],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{},savingsLedger:[],monthlyClosings:{}});
+t.setState(existingState);
+const linkImport=t.importWorkbookSeed();
+if(!linkImport.ok||t.state().assets.find(x=>x.id==='existing-egat')?.value!==1200000||linkImport.stats.assetsLinked!==1) throw new Error('Existing same-name asset was overwritten instead of linked');
+const beforeFailedImport=t.normalizeState({schemaVersion:5,transactions:[],budgets:{},assets:[],plannedExpenses:[],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{},savingsLedger:[],monthlyClosings:{}});
+t.setState(beforeFailedImport);
+const restoreSet=context.localStorage.setItem;
+context.localStorage.setItem=()=>{throw new Error('simulated storage quota');};
+const failedImport=t.importWorkbookSeed();
+context.localStorage.setItem=restoreSet;
+if(failedImport.ok||t.state().assets.length!==0||t.state().workbookImportHistory.length!==0) throw new Error('Failed workbook import did not rollback in-memory state');
+console.log(JSON.stringify({status:'PASS',workbookImport:'PASS',assets:8,portfolioHoldings:7,goals:2,monthlyPlanMonths:2,netWorth:ft.netWorth,liquidity:ft.liquidity,marketAssets:ft.market,retirementProjection:Math.round(projected.projectedValue),retirementYears:projected.years,duplicateGuard:'PASS',preserveExistingAssets:'PASS',failedImportRollback:'PASS'}));

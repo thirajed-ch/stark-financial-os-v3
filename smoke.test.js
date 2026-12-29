@@ -15,18 +15,21 @@ for (const match of js.matchAll(/\$\('([^']+)'\)/g)) {
 for (const asset of ['stark.css', 'app.js', 'manifest.webmanifest', 'icon.svg']) {
   if (!fs.existsSync(path.join(root, asset))) throw new Error(`Missing local asset: ${asset}`);
 }
-if (!html.includes('STARK Financial OS 3.3.2') || !html.includes('app.js?v=3.3.2') || !html.includes('stark.css?v=3.3.2')) {
+if (!html.includes('STARK Financial OS 4.0.0') || !html.includes('app.js?v=4.0.0') || !html.includes('stark.css?v=4.0.0')) {
   throw new Error('UI version/cache-busting version is inconsistent');
 }
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
-if (manifest.name !== 'STARK Financial OS 3.3.2') throw new Error('Manifest version is inconsistent');
+if (manifest.name !== 'STARK Financial OS 4.0.0') throw new Error('Manifest version is inconsistent');
 const css = fs.readFileSync(path.join(root, 'stark.css'), 'utf8');
 if (!css.includes('min-height:49px') || !css.includes('env(safe-area-inset-bottom)') || !css.includes('font-size:16px')) throw new Error('iPhone mobile UX styles are incomplete');
+if (!js.includes('validateRetirementAssumptions') || !js.includes('readRetirementInputs') || !js.includes('...(existingPlan||{})')) throw new Error('Retirement validation or Multi-date group preservation missing');
 if (!html.includes('data-plan-mode="range"') || !html.includes('id="planStartDate"') || !html.includes('id="planEndDate"') || !html.includes('id="planRangeFrequency"') || !js.includes('planGroupId')) throw new Error('Multi-date Planning controls or group tracking are incomplete');
 if (!js.includes('savedPlanIds.some(planId=>hasUnbudgetedClosedCashPlan(planId))') || js.includes('hasUnbudgetedClosedCashPlan(plan.id)')) throw new Error('Multi-date submit validation must check created plan IDs, not an out-of-scope plan variable');
 if (!html.includes('id="quickCategoryChoices"') || !html.includes('data-quick-type="expense"') || !html.includes('data-save-another="true"') || !html.includes('id="homeActualBreakdown"') || !html.includes('id="detailPlannedItems"') || !html.includes('id="planCategoryChoices"') || !html.includes('data-plan-repeat="monthly"')) {
   throw new Error('Quick Entry / cashflow / planned detail UI is incomplete');
 }
+if (!html.includes('id="goalFundingSource"') || !html.includes('id="monthlyPlanPage"') || !html.includes('id="goalsPage"') || !html.includes('id="retirementPage"') || !html.includes('id="openWorkbookImportBtn"') || !html.includes('id="portfolioList"') || !html.includes('data-go="goalsPage"')) throw new Error('Financial OS 4.0 pages / workbook import UI are incomplete');
+if (!js.includes('JARVIS_WORKBOOK_SEED') || !js.includes('portfolioHoldings') || !js.includes('calculateRetirementProjection') || !js.includes('liabilitiesVerified:false')) throw new Error('Workbook integration / reconciliation protections are incomplete');
 if (!html.includes('id="showVoidedTransactions"') || !html.includes('id="removeMonthCategoryBtn"') || !js.includes('data-delete-tx=') || !js.includes('คืนรายการ') || !js.includes('row-action-menu') || html.includes('id="txStatus"') || js.includes('txStatus')) {
   throw new Error('Transaction management controls are incomplete');
 }
@@ -78,7 +81,7 @@ const context = {
   setTimeout:()=>1, clearTimeout:()=>{}, confirm:()=>true,
 };
 context.globalThis=context;
-const instrumented = js.replace('init();\n})();', `globalThis.__STARK_TEST__={setState:v=>{state=v;},state:()=>state,setMonth:v=>{selectedMonth=v;},month:()=>selectedMonth,openTransaction,openPlan,renderPlanEntry,openingClosing,closeMonth,saveTransaction,init};\n})();`);
+const instrumented = js.replace('init();\n})();', `globalThis.__STARK_TEST__={setState:v=>{state=v;},state:()=>state,setMonth:v=>{selectedMonth=v;},month:()=>selectedMonth,openTransaction,openPlan,renderPlanEntry,renderMonthlyPlan,openingClosing,closeMonth,saveTransaction,init};\n})();`);
 if(instrumented===js) throw new Error('Could not instrument app bootstrap');
 vm.runInNewContext(instrumented, context, {filename:'app.js'});
 const upgradedAtStartup=JSON.parse(storage.get('stark_financial_os_v3_core'));
@@ -110,6 +113,27 @@ elements.get('planRepeat').value='monthly';context.__STARK_TEST__.renderPlanEntr
 if(elements.get('planUntilWrap').hidden!==false) throw new Error('Recurring Planned form should reveal optional end date');
 context.__STARK_TEST__.openPlan({id:'legacy-plan',name:'รายการหมวดเดิม',amount:250,date:'2026-12-12',category:'หมวดเดิมที่ไม่มีในงบ',method:'cash',repeat:'once',status:'active'});
 if(elements.get('planCategory').value!=='หมวดเดิมที่ไม่มีในงบ'||!elements.get('planCategoryChoices').innerHTML.includes('นับเป็น Planned นอกงบ')) throw new Error('Editing an unmatched Planned category must preserve the original category and warn instead of silently replacing it');
+// Multi-date functional regression: create weekday occurrences and preserve the set ID when editing one day.
+const multiDateState={schemaVersion:5,transactions:[],budgets:{},assets:[],plannedExpenses:[],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{'2027-01':[{id:'multi-food',name:'ค่าใช้จ่ายประจำวัน',cashAmount:5000,cardAmount:0}]},savingsLedger:[],monthlyClosings:{},monthlyPlans:{},portfolioHoldings:[],goals:[],workbookImportHistory:[],workbookMeta:null,retirementAssumptions:null};
+context.__STARK_TEST__.setState(multiDateState);context.__STARK_TEST__.setMonth('2027-01');context.__STARK_TEST__.openPlan();
+elements.get('planId').value='';elements.get('planName').value='มื้อกลางวัน';elements.get('planAmount').value='180';elements.get('planCategory').value='ค่าใช้จ่ายประจำวัน';elements.get('planMethod').value='cash';elements.get('planDate').value='2027-01-04';elements.get('planStartDate').value='2027-01-04';elements.get('planEndDate').value='2027-01-08';elements.get('planRangeFrequency').value='weekdays';elements.get('planRangeFields').hidden=false;elements.get('planSingleFields').hidden=true;elements.get('planUntil').value='';
+elements.get('planForm').listeners.submit({preventDefault(){}});
+if(multiDateState.plannedExpenses.length!==5||multiDateState.plannedExpenses.some(p=>p.amount!==180)||new Set(multiDateState.plannedExpenses.map(p=>p.planGroupId)).size!==1)throw new Error('Multi-date range should create one Planned item per weekday under one planGroupId');
+const firstMulti=multiDateState.plannedExpenses[0],groupId=firstMulti.planGroupId;context.__STARK_TEST__.openPlan(firstMulti);elements.get('planAmount').value='200';elements.get('planForm').listeners.submit({preventDefault(){}});
+if(multiDateState.plannedExpenses.find(p=>p.id===firstMulti.id)?.planGroupId!==groupId)throw new Error('Editing a single multi-date item must preserve its planGroupId');
+// Goal funding source is persisted as metadata and never alters asset totals.
+const goalState={schemaVersion:5,transactions:[],budgets:{},assets:[{id:'goal-cash',kind:'asset',category:'cash',name:'เงินสำรอง',value:100000}],plannedExpenses:[],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{},savingsLedger:[],monthlyClosings:{},monthlyPlans:{},portfolioHoldings:[],goals:[],workbookImportHistory:[],workbookMeta:null,retirementAssumptions:null};
+context.__STARK_TEST__.setState(goalState);
+for(const [id,value] of Object.entries({goalId:'',goalName:'กองทุนท่องเที่ยว',goalTargetAmount:'30000',goalSavedAmount:'5000',goalTargetDate:'2027-12-31',goalMonthlyContribution:'',goalFundingSource:'บัญชีแยกท่องเที่ยว'}))elements.get(id).value=value;
+elements.get('goalForm').listeners.submit({preventDefault(){}});
+if(goalState.goals[0]?.fundingSource!=='บัญชีแยกท่องเที่ยว'||goalState.assets[0].value!==100000)throw new Error('Goal funding source should persist without changing Net Worth assets');
+// Retirement save must reject blank fields instead of converting empty inputs to zeros.
+const retirementBefore={currentAge:34,targetAge:55,startingCapital:800000,monthlyContribution:17000,annualReturn:0.05,inflation:0.025};goalState.retirementAssumptions={...retirementBefore};
+for(const id of ['retCurrentAge','retTargetAge','retStartingCapital','retMonthlyContribution','retAnnualReturn','retInflation'])elements.get(id).value='';
+elements.get('saveRetirementBtn').listeners.click();
+if(goalState.retirementAssumptions.currentAge!==34||goalState.retirementAssumptions.startingCapital!==800000)throw new Error('Blank retirement assumptions should not overwrite saved assumptions');
+
+
 
 // Exercise the real app bootstrap and first render against a minimal DOM shim.
 const state = {
@@ -155,7 +179,15 @@ context.__STARK_TEST__.setState(closedGuardState);
 for(const [id,value] of Object.entries({txId:'',txType:'expense',txAmount:'100',txDate:'2027-08-10',txCategory:'นอกงบ',txMethod:'cash',incomeClass:'regular',txNote:''})) elements.get(id).value=value;
 context.__STARK_TEST__.saveTransaction(null);
 if(closedGuardState.transactions.length!==0) throw new Error('Unbudgeted Cash/Bank Actual was allowed into a closed month');
-console.log(JSON.stringify({status:'PASS',htmlIds:ids.length,staticAssetChecks:4,bootstrap:'PASS',startupReconciliation:'PASS',closingUi:'PASS',closeMonth:'PASS',failedSaveRollback:'PASS',unbudgetedCashBlock:'PASS',transferAmount:4000}));
+// Monthly Plan rendering: do not show blank workbook Actual columns as zero; compare actual outflow only when STARK entries exist.
+const monthlyPlanState={schemaVersion:5,transactions:[],budgets:{},assets:[],plannedExpenses:[],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{},savingsLedger:[],monthlyClosings:{},monthlyPlans:{'2027-01':{month:'2027-01',incomePlan:52980,consumptionExpensePlan:35550,investmentPlan:17000,totalOutflowPlan:52550,planSurplus:430,lines:[{name:'Living',amount:35550,group:'Variable expense'},{name:'Invest',amount:17000,group:'Savings / investment'}]}}};
+context.__STARK_TEST__.setState(monthlyPlanState);elements.get('monthlyPlanMonth').value='2027-01';context.__STARK_TEST__.renderMonthlyPlan();
+let planHtml=elements.get('monthlyPlanContent').innerHTML;
+if(!planHtml.includes('ไม่มีข้อมูล Actual')||!planHtml.includes('฿52,550'))throw new Error('Monthly Plan must preserve NO ACTUALS and show total planned outflow');
+monthlyPlanState.transactions.push({id:'plan-income',type:'income',amount:52980,date:'2027-01-01',status:'ACTUAL'},{id:'plan-expense',type:'expense',amount:30000,date:'2027-01-02',status:'ACTUAL'},{id:'plan-saving',type:'saving',amount:17000,date:'2027-01-03',status:'ACTUAL'});
+context.__STARK_TEST__.renderMonthlyPlan();planHtml=elements.get('monthlyPlanContent').innerHTML;
+if(!planHtml.includes('฿47,000')||!planHtml.includes('฿5,980')||!planHtml.includes('฿-5,550'))throw new Error('Monthly Plan actual outflow / net / variance reconciliation is incorrect');
+
 
 // Editing a legacy PENDING entry must preserve its workflow status without exposing a technical status selector.
 const pendingEditState={schemaVersion:5,transactions:[{id:'pending-edit',type:'expense',amount:75,date:'2027-11-03',status:'PENDING',category:'อาหาร',method:'cash'}],budgets:{},assets:[],plannedExpenses:[],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{'2027-11':[{id:'pending-food',name:'อาหาร',cashAmount:500,cardAmount:0}]},savingsLedger:[],monthlyClosings:{}};
@@ -163,3 +195,4 @@ context.__STARK_TEST__.setState(pendingEditState);context.__STARK_TEST__.setMont
 for(const [id,value] of Object.entries({txId:'pending-edit',txType:'expense',txAmount:'80',txDate:'2027-11-03',txCategory:'อาหาร',txMethod:'cash',incomeClass:'regular',txNote:'ปรับรายละเอียด'})) elements.get(id).value=value;
 context.__STARK_TEST__.saveTransaction(pendingEditState.transactions[0]);
 if(pendingEditState.transactions[0].status!=='PENDING'||pendingEditState.transactions[0].amount!==80) throw new Error('Editing transaction changed its internal status unexpectedly');
+console.log(JSON.stringify({status:'PASS',htmlIds:ids.length,staticAssetChecks:4,bootstrap:'PASS',startupReconciliation:'PASS',closingUi:'PASS',closeMonth:'PASS',failedSaveRollback:'PASS',unbudgetedCashBlock:'PASS',transferAmount:4000,monthlyPlanRender:'PASS',multiDateRange:'PASS',groupIdPreservation:'PASS'}));
