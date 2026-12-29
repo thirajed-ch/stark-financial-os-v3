@@ -2,7 +2,7 @@
 const fs = require('fs');
 const vm = require('vm');
 const source = fs.readFileSync(__dirname + '/../app.js', 'utf8').replace('init();\n})();', `globalThis.__STARK_TEST__ = {
-  migrateLegacyState, normalizeState, monthBudgetStats, getMonthBudget,
+  migrateLegacyState, normalizeState, monthBudgetStats, getMonthBudget, visibleTransaction, renameBudgetCategory, removeMonthCategory, transactionRow,
   addMonthBudgetIfMissing, syncClosedMonth, state:()=>state,
   setState:(v)=>{state=v;}, setMonth:(v)=>{selectedMonth=v;},
   occurrencesForMonth, categoryState, validateBackup, syncClosedMonths, validDate, validMonth, openingClosing, closeMonth, renderCategoryCard, syncScheduleCompletion, reconcileClosedMonthsOnStartup, hasUnbudgetedCash, isBudgetedCategory, closedMonthHasUnbudgetedCash, hasUnbudgetedClosedCashPlan
@@ -142,7 +142,7 @@ t.setState({schemaVersion:5,transactions:[],budgets:{},assets:[],plannedExpenses
 t.syncScheduleCompletion({id:'travel-plan',month:'2027-05'},'expense','ACTUAL');if(!t.state().completedSchedules.includes('travel-plan|2027-05')||t.state().completedSchedules.includes('travel-plan|2027-06'))throw new Error('Planned occurrence completion used transaction date month instead of schedule month');
 t.syncScheduleCompletion({id:'travel-plan',month:'2027-05'},'income','ACTUAL');if(t.state().completedSchedules.includes('travel-plan|2027-05'))throw new Error('Non-expense transaction incorrectly completed a Planned Expense');
 t.syncScheduleCompletion({id:'travel-plan',month:'2027-05'},'expense','PENDING');if(t.state().completedSchedules.includes('travel-plan|2027-05'))throw new Error('Pending transaction incorrectly completed a Planned Expense');
-// 3.1.5: pending Planned reserves reduce the amount entering Savings.
+// 3.1.6: pending Planned reserves reduce the amount entering Savings.
 const plannedClose={schemaVersion:5,transactions:[{id:'pc-tx',type:'expense',amount:2000,date:'2027-03-03',status:'ACTUAL',category:'อาหาร',method:'cash'}],budgets:{},assets:[],plannedExpenses:[
   {id:'pc-cash',name:'ซื้อของ',category:'อาหาร',amount:3000,date:'2027-03-18',method:'cash',repeat:'once',status:'active'},
   {id:'pc-card',name:'สั่งอาหาร',category:'อาหาร',amount:500,date:'2027-03-20',method:'card',repeat:'once',status:'active'}
@@ -204,4 +204,46 @@ if(!t.validMonth('2027-02')||t.validMonth('2027-13')||!t.validDate('2027-02-28')
 const normalized=t.normalizeState(validBackup);
 if(normalized.schemaVersion!==5||normalized.monthlyBudgets['2027-04'][0].cashAmount!==100) throw new Error('Current-schema backup normalization changed data');
 
-console.log(JSON.stringify({status:'PASS',release:'3.1.5',schema:5,expected,forecast:{planned:forecast.planned,cashRemaining:forecast.forecastCashRemaining,cashOver:forecast.forecastCashOver,cardRemaining:forecast.forecastCardRemaining,cardOver:forecast.forecastCardOver,unbudgetedPlanned:forecast.unbudgetedPlanned},januaryExample:{budget:jan.total,planned:jan.planned,cashRemaining:jan.forecastCashRemaining,cardRemaining:jan.forecastCardRemaining},ledger,templateAllocation:next,schema4Recovery:row4},null,2));
+console.log(JSON.stringify({status:'PASS',release:'3.1.8',schema:5,expected,forecast:{planned:forecast.planned,cashRemaining:forecast.forecastCashRemaining,cashOver:forecast.forecastCashOver,cardRemaining:forecast.forecastCardRemaining,cardOver:forecast.forecastCardOver,unbudgetedPlanned:forecast.unbudgetedPlanned},januaryExample:{budget:jan.total,planned:jan.planned,cashRemaining:jan.forecastCashRemaining,cardRemaining:jan.forecastCardRemaining},ledger,templateAllocation:next,schema4Recovery:row4},null,2));
+
+// 3.1.7 UX/data-management regression tests.
+const visibility=[
+  {id:'v1',status:'ACTUAL'}, {id:'v2',status:'PENDING'}, {id:'v3',status:'VOID'}, {id:'v4'}
+];
+if(visibility.filter(x=>t.visibleTransaction(x)).map(x=>x.id).join(',')!=='v1,v2,v4') throw new Error('VOID records should be hidden from primary lists by default');
+if(visibility.filter(x=>t.visibleTransaction(x,true)).length!==4) throw new Error('The show-voided filter should reveal all statuses');
+const renameState={schemaVersion:5,transactions:[
+  {id:'rename-tx-may',type:'expense',amount:100,date:'2027-05-02',status:'ACTUAL',category:'Food',method:'cash'},
+  {id:'rename-tx-jun',type:'expense',amount:200,date:'2027-06-02',status:'ACTUAL',category:'Food',method:'card'}
+],budgets:{},assets:[],plannedExpenses:[{id:'rename-plan',name:'Monthly food',category:'Food',amount:300,date:'2027-05-10',method:'cash',repeat:'monthly',status:'active'}],completedSchedules:[],budgetTemplates:[{id:'food-id',name:'Food',icon:'🍜',cashAmount:1000,cardAmount:500,active:true}],monthlyBudgets:{
+  '2027-05':[{id:'food-id',name:'Food',icon:'🍜',cashAmount:1000,cardAmount:500}],
+  '2027-06':[{id:'food-id',name:'Food',icon:'🍜',cashAmount:1000,cardAmount:500}]
+},savingsLedger:[{id:'rename-ledger',month:'2027-05',categoryId:'food-id',categoryName:'Food',channel:'cash',amount:900,kind:'surplus'}],monthlyClosings:{}};
+t.setState(renameState);t.setMonth('2027-05');
+const renameResult=t.renameBudgetCategory('food-id','Groceries','🛒','2027-05');
+if(!renameResult.ok||renameState.monthlyBudgets['2027-06'][0].name!=='Groceries'||renameState.budgetTemplates[0].name!=='Groceries') throw new Error('Category rename did not sync its template and linked monthly budgets');
+if(renameState.transactions.some(x=>x.category!=='Groceries')||renameState.plannedExpenses[0].category!=='Groceries'||renameState.savingsLedger[0].categoryName!=='Groceries') throw new Error('Category rename did not sync linked transactions, Planned and Savings labels');
+const collisionState={schemaVersion:5,transactions:[],budgets:{},assets:[],plannedExpenses:[],completedSchedules:[],budgetTemplates:[{id:'a',name:'Food',active:true},{id:'b',name:'Rent',active:true}],monthlyBudgets:{'2027-07':[{id:'a',name:'Food',cashAmount:0,cardAmount:0},{id:'b',name:'Rent',cashAmount:0,cardAmount:0}]},savingsLedger:[],monthlyClosings:{}};
+t.setState(collisionState);t.setMonth('2027-07');
+if(t.renameBudgetCategory('a','Rent','🏠','2027-07').ok) throw new Error('Duplicate category name should be rejected');
+const removable={schemaVersion:5,transactions:[],budgets:{},assets:[],plannedExpenses:[],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{'2027-08':[{id:'remove-me',name:'Unused',cashAmount:100,cardAmount:0}]},savingsLedger:[],monthlyClosings:{}};
+t.setState(removable);t.setMonth('2027-08');
+const removed=t.removeMonthCategory('remove-me','2027-08');
+if(!removed.ok||removable.monthlyBudgets['2027-08'].length!==0) throw new Error('Unused category should be removable from an open month');
+const protectedCategory={schemaVersion:5,transactions:[{id:'keep',type:'expense',amount:50,date:'2027-09-01',status:'ACTUAL',category:'Used',method:'cash'}],budgets:{},assets:[],plannedExpenses:[],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{'2027-09':[{id:'used',name:'Used',cashAmount:100,cardAmount:0}]},savingsLedger:[],monthlyClosings:{}};
+t.setState(protectedCategory);t.setMonth('2027-09');
+if(t.removeMonthCategory('used','2027-09').ok||protectedCategory.monthlyBudgets['2027-09'].length!==1) throw new Error('Category with Actual transactions should not be removable');
+const closedCategory={schemaVersion:5,transactions:[],budgets:{},assets:[],plannedExpenses:[],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{'2027-10':[{id:'closed',name:'Closed',cashAmount:100,cardAmount:0}]},savingsLedger:[],monthlyClosings:{'2027-10':{id:'close-oct',month:'2027-10',status:'closed'}}};
+t.setState(closedCategory);t.setMonth('2027-10');
+if(t.removeMonthCategory('closed','2027-10').ok) throw new Error('Closed-month category removal should be blocked');
+
+const sampleRow=t.transactionRow({id:'row-demo',type:'expense',amount:25,date:'2027-01-01',status:'ACTUAL',category:'Snack',method:'cash'},true);
+if(!sampleRow.includes('<details class=\"row-action-menu\">')||!sampleRow.includes('จัดการ')||!sampleRow.includes('ลบถาวร')||sampleRow.includes('row-actions')) throw new Error('Transaction row actions should be compacted into one management menu');
+
+const protectedPlanCategory={schemaVersion:5,transactions:[],budgets:{},assets:[],plannedExpenses:[{id:'future-plan',name:'ค่าน้ำ',category:'Water',amount:80,date:'2027-12-15',method:'cash',repeat:'once',status:'active'}],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{'2027-12':[{id:'water',name:'Water',cashAmount:100,cardAmount:0}]},savingsLedger:[],monthlyClosings:{}};
+t.setState(protectedPlanCategory);t.setMonth('2027-12');
+if(t.removeMonthCategory('water','2027-12').ok) throw new Error('Category referenced by Planned should not be removable');
+const protectedLedgerCategory={schemaVersion:5,transactions:[],budgets:{},assets:[],plannedExpenses:[],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{'2028-01':[{id:'ledger-cat',name:'Reserve',cashAmount:100,cardAmount:0}]},savingsLedger:[{id:'reserve-ledger',month:'2028-01',categoryId:'ledger-cat',categoryName:'Reserve',channel:'cash',amount:100,kind:'surplus'}],monthlyClosings:{}};
+t.setState(protectedLedgerCategory);t.setMonth('2028-01');
+if(t.removeMonthCategory('ledger-cat','2028-01').ok) throw new Error('Category referenced by Savings Ledger should not be removable');
+if(renameState.savingsLedger[0].amount!==900) throw new Error('Category rename must not change numeric Savings Ledger balances');

@@ -15,8 +15,13 @@ for (const match of js.matchAll(/\$\('([^']+)'\)/g)) {
 for (const asset of ['stark.css', 'app.js', 'manifest.webmanifest', 'icon.svg']) {
   if (!fs.existsSync(path.join(root, asset))) throw new Error(`Missing local asset: ${asset}`);
 }
-if (!html.includes('STARK Financial OS 3.1.5') || !html.includes('app.js?v=3.1.5')) {
+if (!html.includes('STARK Financial OS 3.1.8') || !html.includes('app.js?v=3.1.8') || !html.includes('stark.css?v=3.1.8')) {
   throw new Error('UI version/cache-busting version is inconsistent');
+}
+const css = fs.readFileSync(path.join(root, 'stark.css'), 'utf8');
+if (!css.includes('min-height:49px') || !css.includes('env(safe-area-inset-bottom)') || !css.includes('font-size:16px')) throw new Error('iPhone mobile UX styles are incomplete');
+if (!html.includes('id="showVoidedTransactions"') || !html.includes('id="removeMonthCategoryBtn"') || !js.includes('data-delete-tx=') || !js.includes('คืนรายการ') || !js.includes('row-action-menu') || html.includes('id="txStatus"') || js.includes('txStatus')) {
+  throw new Error('Transaction management controls are incomplete');
 }
 
 class FakeClassList {
@@ -114,7 +119,14 @@ context.__STARK_TEST__.closeMonth();if(unbudgetedCashState.monthlyClosings['2027
 // An unbudgeted Cash/Bank Actual cannot be added to an already-closed month.
 const closedGuardState={schemaVersion:5,transactions:[],budgets:{},assets:[],plannedExpenses:[],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{'2027-08':[{id:'closed-food',name:'อาหาร',cashAmount:1000,cardAmount:0}]},savingsLedger:[],monthlyClosings:{'2027-08':{id:'closed-aug',month:'2027-08',status:'closed',transferAmount:1000}}};
 context.__STARK_TEST__.setState(closedGuardState);
-for(const [id,value] of Object.entries({txId:'',txType:'expense',txAmount:'100',txDate:'2027-08-10',txStatus:'ACTUAL',txCategory:'นอกงบ',txMethod:'cash',incomeClass:'regular',txNote:''})) elements.get(id).value=value;
+for(const [id,value] of Object.entries({txId:'',txType:'expense',txAmount:'100',txDate:'2027-08-10',txCategory:'นอกงบ',txMethod:'cash',incomeClass:'regular',txNote:''})) elements.get(id).value=value;
 context.__STARK_TEST__.saveTransaction(null);
 if(closedGuardState.transactions.length!==0) throw new Error('Unbudgeted Cash/Bank Actual was allowed into a closed month');
 console.log(JSON.stringify({status:'PASS',htmlIds:ids.length,staticAssetChecks:4,bootstrap:'PASS',startupReconciliation:'PASS',closingUi:'PASS',closeMonth:'PASS',failedSaveRollback:'PASS',unbudgetedCashBlock:'PASS',transferAmount:4000}));
+
+// Editing a legacy PENDING entry must preserve its workflow status without exposing a technical status selector.
+const pendingEditState={schemaVersion:5,transactions:[{id:'pending-edit',type:'expense',amount:75,date:'2027-11-03',status:'PENDING',category:'อาหาร',method:'cash'}],budgets:{},assets:[],plannedExpenses:[],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{'2027-11':[{id:'pending-food',name:'อาหาร',cashAmount:500,cardAmount:0}]},savingsLedger:[],monthlyClosings:{}};
+context.__STARK_TEST__.setState(pendingEditState);context.__STARK_TEST__.setMonth('2027-11');
+for(const [id,value] of Object.entries({txId:'pending-edit',txType:'expense',txAmount:'80',txDate:'2027-11-03',txCategory:'อาหาร',txMethod:'cash',incomeClass:'regular',txNote:'ปรับรายละเอียด'})) elements.get(id).value=value;
+context.__STARK_TEST__.saveTransaction(pendingEditState.transactions[0]);
+if(pendingEditState.transactions[0].status!=='PENDING'||pendingEditState.transactions[0].amount!==80) throw new Error('Editing transaction changed its internal status unexpectedly');
