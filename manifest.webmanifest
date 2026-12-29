@@ -1,7 +1,7 @@
 {
-  "name": "STARK Financial OS 3.3.2",
+  "name": "STARK Financial OS 4.0.0",
   "short_name": "STARK",
-  "description": "iPhone-first personal finance dashboard, quick transaction entry, budget allocation and spending forecast",
+  "description": "iPhone-first personal financial OS with budget, cashflow, portfolio, goals and retirement planning",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
