@@ -15,11 +15,16 @@ for (const match of js.matchAll(/\$\('([^']+)'\)/g)) {
 for (const asset of ['stark.css', 'app.js', 'manifest.webmanifest', 'icon.svg']) {
   if (!fs.existsSync(path.join(root, asset))) throw new Error(`Missing local asset: ${asset}`);
 }
-if (!html.includes('STARK Financial OS 3.1.8') || !html.includes('app.js?v=3.1.8') || !html.includes('stark.css?v=3.1.8')) {
+if (!html.includes('STARK Financial OS 3.2.0') || !html.includes('app.js?v=3.2.0') || !html.includes('stark.css?v=3.2.0')) {
   throw new Error('UI version/cache-busting version is inconsistent');
 }
+const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
+if (manifest.name !== 'STARK Financial OS 3.2.0') throw new Error('Manifest version is inconsistent');
 const css = fs.readFileSync(path.join(root, 'stark.css'), 'utf8');
 if (!css.includes('min-height:49px') || !css.includes('env(safe-area-inset-bottom)') || !css.includes('font-size:16px')) throw new Error('iPhone mobile UX styles are incomplete');
+if (!html.includes('id="quickCategoryChoices"') || !html.includes('data-quick-type="expense"') || !html.includes('data-save-another="true"') || !html.includes('id="homeActualBreakdown"') || !html.includes('id="detailPlannedItems"') || !html.includes('id="planCategoryChoices"') || !html.includes('data-plan-repeat="monthly"')) {
+  throw new Error('Quick Entry / cashflow / planned detail UI is incomplete');
+}
 if (!html.includes('id="showVoidedTransactions"') || !html.includes('id="removeMonthCategoryBtn"') || !js.includes('data-delete-tx=') || !js.includes('คืนรายการ') || !js.includes('row-action-menu') || html.includes('id="txStatus"') || js.includes('txStatus')) {
   throw new Error('Transaction management controls are incomplete');
 }
@@ -42,6 +47,8 @@ class FakeElement {
     this.open=false; this.parentElement={hidden:false}; this.checked=false; this.disabled=false;
   }
   addEventListener(type,fn){ this.listeners[type]=fn; }
+  reset(){}
+  focus(){}
   showModal(){ this.open=true; }
   close(){ this.open=false; }
 }
@@ -69,7 +76,7 @@ const context = {
   setTimeout:()=>1, clearTimeout:()=>{}, confirm:()=>true,
 };
 context.globalThis=context;
-const instrumented = js.replace('init();\n})();', `globalThis.__STARK_TEST__={setState:v=>{state=v;},state:()=>state,setMonth:v=>{selectedMonth=v;},openingClosing,closeMonth,saveTransaction,init};\n})();`);
+const instrumented = js.replace('init();\n})();', `globalThis.__STARK_TEST__={setState:v=>{state=v;},state:()=>state,setMonth:v=>{selectedMonth=v;},month:()=>selectedMonth,openTransaction,openPlan,renderPlanEntry,openingClosing,closeMonth,saveTransaction,init};\n})();`);
 if(instrumented===js) throw new Error('Could not instrument app bootstrap');
 vm.runInNewContext(instrumented, context, {filename:'app.js'});
 const upgradedAtStartup=JSON.parse(storage.get('stark_financial_os_v3_core'));
@@ -77,6 +84,30 @@ if(upgradedAtStartup.monthlyClosings['2026-08'].transferAmount!==3100||upgradedA
   throw new Error('App startup did not reconcile old closed-month Savings Ledger');
 }
 context.__STARK_TEST__.init();
+
+// Quick Add should preserve selected month while user changes the transaction date, and default to recent category/channel.
+const quickEntryState={schemaVersion:5,transactions:[
+  {id:'quick-recent-bank',type:'expense',amount:75,date:'2026-12-28',status:'ACTUAL',category:'ค่าใช้จ่ายประจำวัน',method:'bank',note:'อาหาร'}
+],budgets:{},assets:[],plannedExpenses:[],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{
+  '2026-12':[{id:'quick-food',name:'ค่าใช้จ่ายประจำวัน',icon:'🍜',cashAmount:8000,cardAmount:0},{id:'quick-net',name:'Internet',icon:'📶',cashAmount:1000,cardAmount:0}],
+  '2027-01':[{id:'quick-food-jan',name:'อาหาร',icon:'🍜',cashAmount:7000,cardAmount:0}]
+},savingsLedger:[],monthlyClosings:{}};
+context.__STARK_TEST__.setState(quickEntryState);context.__STARK_TEST__.setMonth('2026-12');
+context.__STARK_TEST__.openTransaction();
+if(elements.get('txCategory').value!=='ค่าใช้จ่ายประจำวัน'||elements.get('txMethod').value!=='bank') throw new Error('Quick Add did not default to the most recent valid expense category and method');
+if(!elements.get('quickCategoryChoices').innerHTML.includes('ค่าใช้จ่ายประจำวัน')||!elements.get('quickRecent').innerHTML.includes('quick-recent-bank')) throw new Error('Quick Add category / recent transaction shortcuts were not rendered');
+elements.get('txDate').value='2027-01-15';elements.get('txDate').listeners.change();
+if(context.__STARK_TEST__.month()!=='2026-12') throw new Error('Changing the Quick Add date should not switch the selected dashboard month before save');
+
+if(elements.get('txCategory').value!=='อาหาร') throw new Error('Quick Add did not refresh category options for the selected transaction month');
+// Planned form defaults to one-time, uses the selected month, and exposes recurrence end date only when needed.
+context.__STARK_TEST__.setMonth('2026-12');context.__STARK_TEST__.openPlan();
+if(elements.get('planDate').value.slice(0,7)!=='2026-12'||elements.get('planRepeat').value!=='once'||elements.get('planUntilWrap').hidden!==true) throw new Error('Quick Planned form should default to the selected month and one-time schedule');
+if(!elements.get('planCategoryChoices').innerHTML.includes('ค่าใช้จ่ายประจำวัน')) throw new Error('Quick Planned form did not render budget category choices');
+elements.get('planRepeat').value='monthly';context.__STARK_TEST__.renderPlanEntry();
+if(elements.get('planUntilWrap').hidden!==false) throw new Error('Recurring Planned form should reveal optional end date');
+context.__STARK_TEST__.openPlan({id:'legacy-plan',name:'รายการหมวดเดิม',amount:250,date:'2026-12-12',category:'หมวดเดิมที่ไม่มีในงบ',method:'cash',repeat:'once',status:'active'});
+if(elements.get('planCategory').value!=='หมวดเดิมที่ไม่มีในงบ'||!elements.get('planCategoryChoices').innerHTML.includes('นับเป็น Planned นอกงบ')) throw new Error('Editing an unmatched Planned category must preserve the original category and warn instead of silently replacing it');
 
 // Exercise the real app bootstrap and first render against a minimal DOM shim.
 const state = {

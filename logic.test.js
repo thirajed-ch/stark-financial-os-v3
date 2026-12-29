@@ -2,7 +2,7 @@
 const fs = require('fs');
 const vm = require('vm');
 const source = fs.readFileSync(__dirname + '/../app.js', 'utf8').replace('init();\n})();', `globalThis.__STARK_TEST__ = {
-  migrateLegacyState, normalizeState, monthBudgetStats, getMonthBudget, visibleTransaction, renameBudgetCategory, removeMonthCategory, transactionRow,
+  migrateLegacyState, normalizeState, monthBudgetStats, monthCashflowSummary, getMonthBudget, visibleTransaction, renameBudgetCategory, removeMonthCategory, transactionRow,
   addMonthBudgetIfMissing, syncClosedMonth, state:()=>state,
   setState:(v)=>{state=v;}, setMonth:(v)=>{selectedMonth=v;},
   occurrencesForMonth, categoryState, validateBackup, syncClosedMonths, validDate, validMonth, openingClosing, closeMonth, renderCategoryCard, syncScheduleCompletion, reconcileClosedMonthsOnStartup, hasUnbudgetedCash, isBudgetedCategory, closedMonthHasUnbudgetedCash, hasUnbudgetedClosedCashPlan
@@ -75,7 +75,7 @@ const projectedOnly={id:'forecast-only',name:'แผนล่วงหน้า'
 state.monthlyBudgets['2026-12'].push(projectedOnly);
 state.plannedExpenses.push({id:'forecast-only-plan',name:'จองล่วงหน้า',category:'แผนล่วงหน้า',amount:150,date:'2026-12-26',method:'cash',repeat:'once',status:'active'});
 const projectedCard=t.renderCategoryCard(projectedOnly,'2026-12');
-if(!projectedCard.includes('คาดว่าจะเกิน')) throw new Error('Category card does not flag forecast-only over-budget state');
+if(!projectedCard.includes('แผนอาจเกิน')) throw new Error('Category card does not flag forecast-only over-budget state');
 state.monthlyBudgets['2026-12'].pop();
 state.plannedExpenses.pop();
 // Template allocation must copy both channel envelopes to the new month.
@@ -204,7 +204,7 @@ if(!t.validMonth('2027-02')||t.validMonth('2027-13')||!t.validDate('2027-02-28')
 const normalized=t.normalizeState(validBackup);
 if(normalized.schemaVersion!==5||normalized.monthlyBudgets['2027-04'][0].cashAmount!==100) throw new Error('Current-schema backup normalization changed data');
 
-console.log(JSON.stringify({status:'PASS',release:'3.1.8',schema:5,expected,forecast:{planned:forecast.planned,cashRemaining:forecast.forecastCashRemaining,cashOver:forecast.forecastCashOver,cardRemaining:forecast.forecastCardRemaining,cardOver:forecast.forecastCardOver,unbudgetedPlanned:forecast.unbudgetedPlanned},januaryExample:{budget:jan.total,planned:jan.planned,cashRemaining:jan.forecastCashRemaining,cardRemaining:jan.forecastCardRemaining},ledger,templateAllocation:next,schema4Recovery:row4},null,2));
+console.log(JSON.stringify({status:'PASS',release:'3.2.0',schema:5,expected,forecast:{planned:forecast.planned,cashRemaining:forecast.forecastCashRemaining,cashOver:forecast.forecastCashOver,cardRemaining:forecast.forecastCardRemaining,cardOver:forecast.forecastCardOver,unbudgetedPlanned:forecast.unbudgetedPlanned},januaryExample:{budget:jan.total,planned:jan.planned,cashRemaining:jan.forecastCashRemaining,cardRemaining:jan.forecastCardRemaining},ledger,templateAllocation:next,schema4Recovery:row4},null,2));
 
 // 3.1.7 UX/data-management regression tests.
 const visibility=[
@@ -247,3 +247,20 @@ const protectedLedgerCategory={schemaVersion:5,transactions:[],budgets:{},assets
 t.setState(protectedLedgerCategory);t.setMonth('2028-01');
 if(t.removeMonthCategory('ledger-cat','2028-01').ok) throw new Error('Category referenced by Savings Ledger should not be removable');
 if(renameState.savingsLedger[0].amount!==900) throw new Error('Category rename must not change numeric Savings Ledger balances');
+
+
+// Actual cashflow summary: include regular + special income, actual expenses by category, exclude VOID and non-expense transfers/payments.
+const cashflowCase={schemaVersion:5,transactions:[
+  {id:'cf-income',type:'income',amount:20000,date:'2027-02-01',status:'ACTUAL',incomeClass:'regular'},
+  {id:'cf-special',type:'income',amount:1500,date:'2027-02-05',status:'ACTUAL',incomeClass:'special'},
+  {id:'cf-food',type:'expense',amount:8000,date:'2027-02-06',status:'ACTUAL',category:'ค่าใช้จ่ายประจำวัน',method:'cash'},
+  {id:'cf-internet',type:'expense',amount:1200,date:'2027-02-07',status:'ACTUAL',category:'Internet',method:'bank'},
+  {id:'cf-card',type:'expense',amount:800,date:'2027-02-08',status:'ACTUAL',category:'เดินทาง',method:'card'},
+  {id:'cf-void',type:'expense',amount:900,date:'2027-02-09',status:'VOID',category:'อื่น ๆ',method:'cash'},
+  {id:'cf-payment',type:'payment',amount:800,date:'2027-02-10',status:'ACTUAL',category:'ชำระบัตรเครดิต'},
+  {id:'cf-saving',type:'saving',amount:1000,date:'2027-02-11',status:'ACTUAL',category:'ออม'}
+],budgets:{},assets:[],plannedExpenses:[],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{'2027-02':[]},savingsLedger:[],monthlyClosings:{}};
+t.setState(cashflowCase);t.setMonth('2027-02');
+const cf=t.monthCashflowSummary('2027-02');
+if(cf.income!==21500||cf.regularIncome!==20000||cf.specialIncome!==1500||cf.expense!==10000||cf.net!==11500) throw new Error(`Actual cashflow totals incorrect: ${JSON.stringify(cf)}`);
+if(cf.byCategory.length!==3||cf.byCategory[0].category!=='ค่าใช้จ่ายประจำวัน'||cf.byCategory[0].amount!==8000) throw new Error('Actual expense category breakdown is incorrect or includes void/non-expense records');
