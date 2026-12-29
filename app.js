@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 
-// STARK 3.3.1 — simplified iPhone Budget UI with clear actual / allocation / planned separation.
+// STARK 3.3.2 — simplified iPhone Budget UI with clear actual / allocation / planned separation.
 const KEY = 'stark_financial_os_v3_core';
 const SCHEMA = 5;
 const $ = id => document.getElementById(id);
@@ -945,14 +945,21 @@ function bindEvents() {
     if(id&&rangeMode){notify('การแก้ไขรายการเดิมยังเป็นแบบรายรายการ กรุณาเปิดแผนใหม่เพื่อสร้างชุดหลายวัน');return;}
     const previousState=JSON.stringify(state);
     const common={name,category,amount,method,note:$('planNote').value.trim(),status:'active'};
+    const savedPlanIds=[];
     if(rangeMode){
       const planGroupId=uid();
-      for(const occurrenceDate of range.dates)state.plannedExpenses.push({...common,id:uid(),date:occurrenceDate,repeat:'once',until:'',planGroupId,planGroupStart:$('planStartDate').value,planGroupEnd:$('planEndDate').value,planGroupFrequency:$('planRangeFrequency').value});
+      for(const occurrenceDate of range.dates){
+        const planId=uid();
+        state.plannedExpenses.push({...common,id:planId,date:occurrenceDate,repeat:'once',until:'',planGroupId,planGroupStart:$('planStartDate').value,planGroupEnd:$('planEndDate').value,planGroupFrequency:$('planRangeFrequency').value});
+        savedPlanIds.push(planId);
+      }
     }else{
       const plan={...common,id:id||uid(),date,repeat,until};
       if(id){const idx=state.plannedExpenses.findIndex(p=>p.id===id);if(idx>=0)state.plannedExpenses[idx]=plan;else state.plannedExpenses.push(plan);}else state.plannedExpenses.push(plan);
+      savedPlanIds.push(plan.id);
     }
-    const unbudgetedClosedPlan=hasUnbudgetedClosedCashPlan(plan.id);
+    // Validate every newly-created occurrence. Multi-date plans have no single `plan` variable.
+    const unbudgetedClosedPlan=savedPlanIds.some(planId=>hasUnbudgetedClosedCashPlan(planId));
     if(unbudgetedClosedPlan){state=JSON.parse(previousState);notify('บันทึกไม่ได้: แผน Cash/Bank ที่อยู่ในเดือนปิดแล้วต้องเลือกหมวดที่มีงบในเดือนนั้น');return;}
     const adjusted=syncClosedMonths(Object.keys(state.monthlyClosings));
     if(saveState()){closeDialog('planDialog');renderAll();notify(adjusted?'บันทึกแผนและปรับ Savings ของเดือนที่ปิดแล้ว':'บันทึกแผนรายจ่ายแล้ว');}

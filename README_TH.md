@@ -1,8 +1,8 @@
-# STARK Financial OS 3.3.1
+# STARK Financial OS 3.3.2
 
 รุ่นนี้ต่อยอดจากไฟล์ 3.1.8 โดยจัด Dashboard ให้แยก “รายรับ–รายจ่ายจริงที่เกิดขึ้นแล้ว” ออกจาก “งบที่จัดสรร” และ “แผนการใช้จ่าย” พร้อมออกแบบ Quick Add สำหรับ iPhone โดยคง Storage Key และ Schema เดิม
 
-## อัปเดต 3.3.1 — Multi-date Planning
+## อัปเดต 3.3.2 — Multi-date Planning
 - Quick Planning เพิ่มโหมด “หลายวัน” โดยเลือกวันที่เริ่มต้นและสิ้นสุดได้เอง
 - รองรับทุกวัน, วันจันทร์–ศุกร์, วันเสาร์–อาทิตย์ และเลือกวันในสัปดาห์เอง
 - จำนวนเงินเป็นยอดต่อวัน / ต่อครั้ง; Preview จำนวนรายการและยอด Planned รวมก่อนบันทึก
@@ -10,7 +10,7 @@
 - ยกเลิกชุดแผนจะยกเลิกเฉพาะ Planned ที่ยังค้างในชุดนั้น; รายการ Actual ที่บันทึกแล้วไม่ถูกลบ
 - คง Storage Key เดิมและ Schema 5; แผนเดิมแบบครั้งเดียว / รายเดือน / รายปี ยังใช้งานต่อได้
 
-## อัปเดต 3.3.1 — Simple Budget Mobile UI
+## อัปเดต 3.3.2 — Simple Budget Mobile UI
 - ปรับหน้า Budget ใหม่ แยกเงินจริงออกจากงบจัดสรรอย่างชัดเจน
 - สรุปรายรับจริง รายจ่ายจริง และส่วนต่างไว้ในส่วนเดียว
 - แสดงยอดงบจัดสรร Cash/Bank และ Credit Card แยกกัน
@@ -149,3 +149,11 @@ node tests/smoke.test.js
 ```
 
 ชุดทดสอบ 3.1.7 ครอบคลุม Startup Reconciliation, Planned-aware Savings, การแก้ Planned หลังปิดเดือน, การย้อนรายการ Credit Card เดิม, occurrence ที่เลื่อนวัน, การบล็อก Unbudgeted Cash/Bank, Recurring Plan และ Backup Validation
+
+
+## Patch 3.3.2 — Multi-date Planning Save Fix
+
+- แก้ปัญหากดบันทึก Planned แบบหลายวันแล้วไม่ทำงาน เนื่องจาก JavaScript อ้างตัวแปร `plan` ที่ไม่มีอยู่ใน scope ของโหมดหลายวัน
+- เปลี่ยนการตรวจสอบเดือนที่ปิดแล้วให้ตรวจ ID ของ Planned ที่สร้างใหม่ทุก occurrence
+- ปรับปุ่มบันทึกแบบ sticky และพื้นที่ท้ายฟอร์มสำหรับหน้าจอ iPhone
+- คง Storage Key เดิมและ Schema 5
