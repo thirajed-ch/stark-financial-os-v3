@@ -7,14 +7,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./stark.css?v=3.1.2">
-  <title>STARK Financial OS 3.1.2</title>
+  <link rel="stylesheet" href="./stark.css?v=3.1.4">
+  <title>STARK Financial OS 3.1.4</title>
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="#home" data-go="homePage" aria-label="STARK หน้าหลัก">
       <span class="brand-mark">S</span>
-      <span class="brand-copy"><b>STARK</b><small>FINANCIAL OS 3.1.2</small></span>
+      <span class="brand-copy"><b>STARK</b><small>FINANCIAL OS 3.1.4</small></span>
     </a>
     <div class="top-actions">
       <button class="icon-btn" id="themeBtn" type="button" aria-label="เปลี่ยนธีม"><span id="themeIcon">◐</span></button>
@@ -129,7 +129,7 @@
         <div id="plannedList" class="simple-list"></div>
       </section>
       <section class="closing-callout">
-        <div><b>ปิดบัญชีประจำเดือน</b><p id="closingStatusText">ตรวจสอบยอดเหลือก่อนยืนยันโอนไป Savings</p></div>
+        <div><b>ปิดบัญชีประจำเดือน</b><p id="closingStatusText">ตรวจสอบยอด Cash / Bank หลังหัก Planned ก่อนบันทึกเข้า Savings</p></div>
         <button class="primary-btn" id="reviewClosingBtn">ตรวจสอบ →</button>
       </section>
     </section>
@@ -191,7 +191,7 @@
       </section>
       <section class="panel settings-panel"><h2>พื้นที่จัดเก็บ</h2><p id="storageInfo" class="muted"></p></section>
       <section class="panel settings-panel"><h2>💰 Savings Ledger</h2><p>ประวัติยอดงบส่วนเกินและการปรับยอดหลังปิดเดือน</p><div id="savingsLedgerList" class="simple-list"></div></section>
-      <section class="panel settings-panel"><h2>กติกาการคำนวณ</h2><ul class="rules"><li>งบทุกหมวดเริ่มจาก Template และแยกตามเดือน</li><li>รายรับพิเศษไม่เปลี่ยนงบที่จัดสรรไว้</li><li>เงินสด/บัญชี และบัตรเครดิตแยกวงเงินในแต่ละหมวด</li><li>Planned Expenses ยังไม่ถูกนับเป็น Actual</li><li>ยอดเกินงบติดลบและไม่มีการโยกงบข้ามหมวด</li><li>โอนยอดเหลือเข้า Savings เมื่อยืนยันปิดเดือน</li></ul></section>
+      <section class="panel settings-panel"><h2>กติกาการคำนวณ</h2><ul class="rules"><li>งบทุกหมวดเริ่มจาก Template และแยกตามเดือน</li><li>รายรับพิเศษไม่เปลี่ยนงบที่จัดสรรไว้</li><li>เงินสด/บัญชี และบัตรเครดิตแยกวงเงินในแต่ละหมวด</li><li>Planned Expenses ยังไม่ถูกนับเป็น Actual</li><li>ยอดเกินงบติดลบและไม่มีการโยกงบข้ามหมวด</li><li>โอนเฉพาะยอดเหลือ Cash / Bank หลังหัก Actual และ Planned ที่อยู่ในหมวดงบเข้า Savings</li><li>Credit Card ไม่ถือเป็นเงินสดและไม่โอนเข้า Savings</li></ul></section>
     </section>
   </main>
 
@@ -271,13 +271,13 @@
     <div class="sheet-head"><div><p class="eyebrow">MONTHLY CLOSING</p><h2>ตรวจสอบก่อนปิดเดือน</h2></div><button type="button" class="icon-btn" data-close="closingDialog">✕</button></div>
     <p class="form-hint" id="closingMonthLabel"></p>
     <div id="closingRows" class="closing-rows"></div>
-    <div class="closing-total"><small>ยอดส่วนเกินที่เตรียมเข้า Savings</small><b id="closingTotal">฿0</b></div>
-    <p class="form-hint" id="closingFootnote">ยอดติดลบจะแสดงแยกตามหมวด และไม่ถูกนำไปหักล้างกับหมวดอื่น</p>
+    <div class="closing-total"><small>ยอด Cash / Bank ที่เหลือหลังหัก Planned</small><b id="closingTotal">฿0</b></div>
+    <p class="form-hint" id="closingFootnote">Planned ที่ยังไม่จ่ายจะถูกกันออกจากยอด Savings; Credit Card ไม่ถือเป็นเงินสด</p>
     <button class="primary-btn full" id="confirmClosingBtn">ยืนยันปิดเดือน</button>
     <div id="closedInfo" class="closed-info" hidden></div>
   </div></dialog>
 
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="./app.js?v=3.1.2" defer></script>
+  <script src="./app.js?v=3.1.4" defer></script>
 </body>
 </html>

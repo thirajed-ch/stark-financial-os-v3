@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 
-// STARK 3.1.2 — complete Planned totals and channel-separated end-of-month forecast.
+// STARK 3.1.4 — planned-aware Savings closing, closed-month resync and hardened backup validation.
 const KEY = 'stark_financial_os_v3_core';
 const SCHEMA = 5;
 const $ = id => document.getElementById(id);
@@ -35,6 +35,13 @@ const safeArray = x => Array.isArray(x) ? x : [];
 const escapeHtml = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const slug = s => String(s||'category').toLowerCase().replace(/[^a-z0-9ก-๙]+/g,'-').replace(/^-|-$/g,'').slice(0,35) || 'category';
 const round2 = n => Math.round((Number(n)||0)*100)/100;
+const isRecord = x => !!x && typeof x==='object' && !Array.isArray(x);
+function validMonth(value) { return typeof value==='string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value); }
+function validDate(value) {
+  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d=new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(d.getTime()) && d.toISOString().slice(0,10)===value;
+}
 
 function makeDefaultTemplates() {
   return DEFAULT_TEMPLATES.map(([name,icon,cashAmount,cardAmount])=>({id:uid(),name,icon,cashAmount,cardAmount,amount:cashAmount+cardAmount,active:true,createdAt:new Date().toISOString()}));
@@ -56,6 +63,7 @@ function legacyMonthBudget(oldBudget) {
   return [...merged.values()];
 }
 function normalizeBudgetRow(row) {
+  if(!isRecord(row)) throw new Error('โครงสร้างหมวดงบไม่ถูกต้อง');
   const cash=row.cashAmount!==undefined?Number(row.cashAmount||0):Number(row.amount||0);
   const card=row.cardAmount!==undefined?Number(row.cardAmount||0):0;
   return {...row,cashAmount:round2(cash),cardAmount:round2(card),amount:round2(cash+card),icon:row.icon||iconFor(row.name)};
@@ -67,12 +75,12 @@ function legacyRowsForMonth(raw,month) {
 }
 function migrateLegacyState(old) {
   const next=blankState();
-  next.transactions=safeArray(old.transactions).map(t=>({...t,incomeClass:t.incomeClass||'regular'}));
+  next.transactions=safeArray(old.transactions).map(t=>({...t,id:t.id||uid(),incomeClass:t.incomeClass||'regular'}));
   next.budgets=old.budgets&&typeof old.budgets==='object'?old.budgets:{};
-  next.assets=safeArray(old.assets);
-  next.plannedExpenses=safeArray(old.plannedExpenses).map(p=>({...p,category:p.category||p.name||'อื่น ๆ'}));
+  next.assets=safeArray(old.assets).map(a=>({...a,id:a.id||uid()}));
+  next.plannedExpenses=safeArray(old.plannedExpenses).map(p=>({...p,id:p.id||uid(),category:p.category||p.name||'อื่น ๆ'}));
   next.completedSchedules=safeArray(old.completedSchedules);
-  next.savingsLedger=safeArray(old.savingsLedger).map(x=>({...x,channel:x.channel||'cash'}));
+  next.savingsLedger=safeArray(old.savingsLedger).map(x=>({...x,id:x.id||uid(),channel:x.channel||'cash'}));
   next.monthlyClosings=old.monthlyClosings&&typeof old.monthlyClosings==='object'?old.monthlyClosings:{};
   const months=[...new Set([...Object.keys(next.budgets),...Object.keys(old.monthlyBudgets||{})])].sort();
   const oldTemplates=safeArray(old.budgetTemplates);
@@ -100,10 +108,20 @@ function migrateLegacyState(old) {
   return next;
 }
 function normalizeState(raw) {
-  if(!raw||typeof raw!=='object')throw new Error('ไฟล์ Backup ไม่ถูกต้อง');
-  if(Number(raw.schemaVersion||3)<SCHEMA)return migrateLegacyState(raw);
+  validateBackup(raw);
+  if(Number(raw.schemaVersion)<SCHEMA) return migrateLegacyState(raw);
   const s=blankState();
-  const normalized={...s,...raw,schemaVersion:SCHEMA,transactions:safeArray(raw.transactions),budgets:raw.budgets&&typeof raw.budgets==='object'?raw.budgets:{},assets:safeArray(raw.assets),plannedExpenses:safeArray(raw.plannedExpenses),completedSchedules:safeArray(raw.completedSchedules),budgetTemplates:safeArray(raw.budgetTemplates).map(normalizeBudgetRow),monthlyBudgets:raw.monthlyBudgets&&typeof raw.monthlyBudgets==='object'?Object.fromEntries(Object.entries(raw.monthlyBudgets).map(([m,rows])=>[m,safeArray(rows).map(normalizeBudgetRow)])):{},savingsLedger:safeArray(raw.savingsLedger).map(x=>({...x,channel:x.channel||'cash'})),monthlyClosings:raw.monthlyClosings&&typeof raw.monthlyClosings==='object'?raw.monthlyClosings:{},updatedAt:raw.updatedAt||new Date().toISOString()};
+  const normalized={...s,...raw,schemaVersion:SCHEMA,
+    transactions:safeArray(raw.transactions).map(x=>({...x,id:x.id||uid(),incomeClass:x.incomeClass||'regular'})),
+    budgets:isRecord(raw.budgets)?raw.budgets:{},
+    assets:safeArray(raw.assets).map(x=>({...x,id:x.id||uid()})),
+    plannedExpenses:safeArray(raw.plannedExpenses).map(x=>({...x,id:x.id||uid(),category:x.category||x.name||'อื่น ๆ'})),
+    completedSchedules:safeArray(raw.completedSchedules),
+    budgetTemplates:safeArray(raw.budgetTemplates).map(x=>normalizeBudgetRow({...x,id:x.id||uid()})),
+    monthlyBudgets:isRecord(raw.monthlyBudgets)?Object.fromEntries(Object.entries(raw.monthlyBudgets).map(([m,rows])=>[m,rows.map(x=>normalizeBudgetRow({...x,id:x.id||uid()}))])):{},
+    savingsLedger:safeArray(raw.savingsLedger).map(x=>({...x,id:x.id||uid(),channel:x.channel||'cash'})),
+    monthlyClosings:isRecord(raw.monthlyClosings)?raw.monthlyClosings:{},
+    updatedAt:raw.updatedAt||new Date().toISOString()};
   if(!normalized.budgetTemplates.length&&!Object.keys(normalized.monthlyBudgets).length)normalized.budgetTemplates=makeDefaultTemplates();
   return normalized;
 }
@@ -112,6 +130,7 @@ let selectedMonth = monthToday();
 let activeCategoryId = null;
 let pendingScheduleLink = null;
 let toastTimer = null;
+let startupNotice = '';
 
 try {
   const raw = localStorage.getItem(KEY);
@@ -122,6 +141,7 @@ try {
       if (Number(parsed.schemaVersion)<SCHEMA) { localStorage.setItem(KEY+'_pre_311_backup_v'+parsed.schemaVersion,raw); saveState(); }
     } else {
       localStorage.setItem(KEY+'_recovery_'+Date.now(),raw);
+      startupNotice='พบข้อมูลเดิมที่ไม่รองรับเวอร์ชันนี้ ระบบเก็บสำเนา Recovery ไว้แล้วและเริ่มด้วยข้อมูลว่าง';
     }
   } else {
     state = blankState();
@@ -130,7 +150,9 @@ try {
 } catch (e) {
   try { const raw=localStorage.getItem(KEY); if(raw) localStorage.setItem(KEY+'_recovery_'+Date.now(),raw); } catch (_) {}
   state = blankState(); state.budgetTemplates = makeDefaultTemplates();
+  startupNotice='พบข้อมูลในเครื่องที่อ่านไม่ได้ ระบบเก็บสำเนา Recovery เท่าที่ทำได้และเริ่มด้วยข้อมูลว่าง กรุณาตรวจสอบ Backup ก่อนบันทึกข้อมูลใหม่';
 }
+reconcileClosedMonthsOnStartup();
 
 function notify(message) {
   const el = $('toast'); if (!el) return;
@@ -168,6 +190,7 @@ function iconForTransaction(t) {
 function actual(t) { return String(t.status||'ACTUAL').toUpperCase()==='ACTUAL'; }
 function monthTransactions(month=selectedMonth) { return state.transactions.filter(t=>t.date?.slice(0,7)===month); }
 function addMonthBudgetIfMissing(month) {
+  if (!validMonth(month)) return false;
   if (Array.isArray(state.monthlyBudgets[month])) return false;
   state.monthlyBudgets[month] = state.budgetTemplates.filter(t=>t.active!==false).map(t=>budgetRow(t.name,t.cashAmount!==undefined?t.cashAmount:t.amount||0,t.cardAmount||0,t.id,'template',t.icon));
   return saveState();
@@ -194,11 +217,13 @@ function monthTotals(month=selectedMonth) {
 function monthEnd(month) { const [y,m]=month.split('-').map(Number); return new Date(y,m,0).getDate(); }
 function scheduleKey(id,month) { return `${id}|${month}`; }
 function occurrencesForMonth(month=selectedMonth) {
+  if(!validMonth(month)) return [];
   const [year,mon]=month.split('-').map(Number), endDay=monthEnd(month), out=[];
   for (const p of state.plannedExpenses) {
     if (p.status==='cancelled') continue;
+    if(!validDate(p.date)) continue;
     const start=new Date(`${p.date}T12:00:00`); if (Number.isNaN(start.getTime())) continue;
-    const until=p.until?new Date(`${p.until}T12:00:00`):null;
+    const until=p.until&&validDate(p.until)?new Date(`${p.until}T12:00:00`):null;
     let occurrence=null;
     const repeat=p.repeat||'once';
     if (repeat==='once') { if (p.date.slice(0,7)===month) occurrence=p.date; }
@@ -247,30 +272,52 @@ function monthBudgetStats(month=selectedMonth) {
   const forecastCardOver=rows.reduce((s,r)=>s+Math.max(0,r.card.planned-r.card.remaining),0)+unbudgetedPlannedCard+unbudgetedActualCard;
   const envelopes=rows.flatMap(r=>[r.cash,r.card]);
   const surplus=envelopes.reduce((s,x)=>s+Math.max(0,x.remaining),0),over=envelopes.reduce((s,x)=>s+Math.max(0,-x.remaining),0),overCount=envelopes.filter(x=>x.over).length;
-  return {cats,rows,total,cashTotal,cardTotal,actual:actualValue,cashActual,cardActual,planned,plannedCash,plannedCard,surplus,over,overCount,forecast:actualValue+planned,forecastCashRemaining,forecastCardRemaining,forecastCashOver,forecastCardOver,unbudgetedPlanned:unbudgetedPlannedCash+unbudgetedPlannedCard,unbudgetedActual:unbudgetedActualCash+unbudgetedActualCard,unbudgetedPlanCount:unbudgetedPlans.length};
+  return {cats,rows,total,cashTotal,cardTotal,actual:actualValue,cashActual,cardActual,planned,plannedCash,plannedCard,surplus,over,overCount,forecast:actualValue+planned,forecastCashRemaining,forecastCardRemaining,forecastCashOver,forecastCardOver,unbudgetedPlanned:unbudgetedPlannedCash+unbudgetedPlannedCard,unbudgetedActual:unbudgetedActualCash+unbudgetedActualCard,unbudgetedPlannedCash,unbudgetedPlannedCard,unbudgetedActualCash,unbudgetedActualCard,unbudgetedPlanCount:unbudgetedPlans.length};
 }
+function hasUnbudgetedCash(stats) { return Number(stats?.unbudgetedPlannedCash||0)+Number(stats?.unbudgetedActualCash||0)>0.004; }
 function ledgerBalance(month,categoryId,channel='cash') {
   return round2(state.savingsLedger.filter(x=>x.month===month&&x.categoryId===categoryId&&(x.channel||'cash')===channel).reduce((s,x)=>s+Number(x.amount||0),0));
 }
 function syncClosedMonth(month) {
   const closing=state.monthlyClosings[month];if(!closing||closing.status!=='closed')return false;
-  const cats=getMonthBudget(month),keys=new Set();
+  // Never auto-create a missing historical budget from today's Template while reconciling a closed month.
+  const cats=Array.isArray(state.monthlyBudgets[month])?getMonthBudget(month):[];
+  const keys=new Set();
   for(const cat of cats){keys.add(`${cat.id}|cash`);keys.add(`${cat.id}|card`);}
   for(const entry of state.savingsLedger.filter(x=>x.month===month))keys.add(`${entry.categoryId}|${entry.channel||'cash'}`);
   let changed=false;
   for(const key of keys){
     const [id,channel]=key.split('|'),cat=cats.find(c=>c.id===id),prior=state.savingsLedger.find(x=>x.month===month&&x.categoryId===id&&(x.channel||'cash')===channel);
-    const desired=cat?Math.max(0,budgetAmount(cat,channel)-categoryActual(id,channel,month)):0;
+    // If an old closed month has no stored budget, preserve its historical Cash ledger rather than inventing a budget.
+    const desired=channel==='card'?0:cat?Math.max(0,budgetAmount(cat,'cash')-categoryActual(id,'cash',month)-categoryPlanned(id,'cash',month)):ledgerBalance(month,id,'cash');
     const current=ledgerBalance(month,id,channel),delta=round2(desired-current);
-    if(Math.abs(delta)>=0.01){state.savingsLedger.push({id:uid(),month,categoryId:id,categoryName:cat?.name||prior?.categoryName||'หมวดเดิม',channel,amount:delta,kind:closing.initialSyncDone?'adjustment':'surplus',closingId:closing.id,createdAt:new Date().toISOString()});changed=true;}
+    if(Math.abs(delta)>=0.01){state.savingsLedger.push({id:uid(),month,categoryId:id,categoryName:cat?.name||prior?.categoryName||'หมวดเดิม',channel,amount:delta,kind:closing.initialSyncDone||prior?'adjustment':'surplus',closingId:closing.id,createdAt:new Date().toISOString()});changed=true;}
   }
-  closing.transferAmount=round2(state.savingsLedger.filter(x=>x.month===month).reduce((s,x)=>s+Number(x.amount||0),0));
-  closing.adjustedAt=new Date().toISOString();closing.initialSyncDone=true;return changed;
+  const transferAmount=round2(state.savingsLedger.filter(x=>x.month===month&&(x.channel||'cash')==='cash').reduce((s,x)=>s+Number(x.amount||0),0));
+  const plannedReserve=round2(cats.reduce((s,cat)=>s+categoryPlanned(cat.id,'cash',month),0));
+  if(Math.abs(Number(closing.transferAmount||0)-transferAmount)>=0.01||Math.abs(Number(closing.plannedReserve||0)-plannedReserve)>=0.01||!closing.initialSyncDone)changed=true;
+  closing.transferAmount=transferAmount;closing.plannedReserve=plannedReserve;closing.initialSyncDone=true;
+  if(changed)closing.adjustedAt=new Date().toISOString();
+  return changed;
 }
 function syncClosedMonths(months) {
   let changed=false;
-  for (const month of new Set(months.filter(Boolean))) changed = syncClosedMonth(month) || changed;
+  for (const month of new Set((Array.isArray(months)?months:[]).filter(validMonth))) changed = syncClosedMonth(month) || changed;
   return changed;
+}
+function syncScheduleCompletion(scheduleRef,type,status) {
+  if(!scheduleRef?.id||!validMonth(scheduleRef.month))return;
+  const key=scheduleKey(scheduleRef.id,scheduleRef.month);
+  state.completedSchedules=state.completedSchedules.filter(x=>x!==key);
+  if(type==='expense'&&String(status||'').toUpperCase()==='ACTUAL')state.completedSchedules.push(key);
+}
+function reconcileClosedMonthsOnStartup() {
+  const adjusted=syncClosedMonths(Object.keys(state.monthlyClosings||{}));
+  if(adjusted){
+    if(saveState())startupNotice=startupNotice?`${startupNotice} · ปรับยอดเดือนที่ปิดแล้วตามกติกาใหม่เรียบร้อย`:'ปรับ Savings Ledger ของเดือนที่ปิดแล้วให้ตรงกับกติกาใหม่เรียบร้อย';
+    else startupNotice=startupNotice?`${startupNotice} · ปรับยอดในหน่วยความจำแล้ว แต่บันทึกลงเครื่องไม่สำเร็จ กรุณา Export Backup และตรวจพื้นที่จัดเก็บ`:'ปรับยอดในหน่วยความจำแล้ว แต่บันทึกลงเครื่องไม่สำเร็จ กรุณา Export Backup และตรวจพื้นที่จัดเก็บ';
+  }
+  return adjusted;
 }
 function fmtMonth(month) {
   const [y,m]=month.split('-').map(Number);
@@ -290,7 +337,7 @@ function switchPage(page) {
   window.scrollTo({top:0,behavior:'smooth'});
 }
 function selectMonth(month) {
-  selectedMonth = /^\d{4}-\d{2}$/.test(month)?month:monthToday();
+  selectedMonth = validMonth(month)?month:monthToday();
   addMonthBudgetIfMissing(selectedMonth);
   $('monthPick').value=selectedMonth; $('budgetMonth').value=selectedMonth;
   renderAll();
@@ -306,7 +353,9 @@ function fillCategorySelect(id,selected='') {
 
 function renderCategoryCard(cat,month=selectedMonth) {
   const cash=categoryState(cat,'cash',month),card=categoryState(cat,'card',month),over=cash.over||card.over;
-  const status=over?'<span class="status-pill danger">เกินงบ</span>':(cash.percent>=80||card.percent>=80)?'<span class="status-pill warning">ใกล้เต็ม</span>':'<span class="status-pill">ปกติ</span>';
+  const forecastOver=cash.remaining<cash.planned||card.remaining<card.planned;
+  const forecastNear=(cash.budget>0&&(cash.actual+cash.planned)/cash.budget>=.8)||(card.budget>0&&(card.actual+card.planned)/card.budget>=.8);
+  const status=over?'<span class="status-pill danger">ใช้จริงเกินงบ</span>':forecastOver?'<span class="status-pill warning">คาดว่าจะเกิน</span>':(cash.percent>=80||card.percent>=80||forecastNear)?'<span class="status-pill warning">ใกล้เต็ม</span>':'<span class="status-pill">ปกติ</span>';
   const channelLine=(label,s,color)=>`<div class="channel-budget-line"><span class="channel-budget-label">${label}</span><span class="channel-budget-value ${s.over?'negative':''}">${money(s.actual)} / ${money(s.budget)}</span><span class="channel-budget-rem ${s.over?'negative':''}">${s.over?'เกิน':'เหลือ'} ${money(Math.abs(s.remaining))}</span><span class="progress-track"><i class="${s.over?'over':''}" style="width:${progressWidth(s.actual,s.budget)}%;background:${color}"></i></span></div>`;
   return `<button type="button" class="category-card" data-open-budget="${escapeHtml(cat.id)}"><span class="category-icon">${escapeHtml(cat.icon||iconFor(cat.name))}</span><span class="category-content"><span class="category-line"><b>${escapeHtml(cat.name)}</b>${status}</span>${channelLine('💵 Cash / Bank',cash,'var(--emerald)')}${channelLine('💳 Credit Card',card,'var(--blue)')}</span><span class="chevron">›</span></button>`;
 }
@@ -376,7 +425,7 @@ function renderBudget() {
   const plans=occurrencesForMonth();
   $('plannedList').innerHTML=plans.map(p=>`<article class="simple-row"><span class="row-icon">${escapeHtml(iconFor(p.category||p.name))}</span><span class="row-main"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.category||p.name)} · ${escapeHtml(p.occurrenceDate)} · ${p.method==='card'?'Card':p.method==='bank'?'Bank':'Cash'}</small></span><span class="row-value"><b>${money(p.amount)}</b><span class="row-actions"><button class="mini-link" data-record-plan="${escapeHtml(p.id)}" data-occ-month="${escapeHtml(selectedMonth)}">บันทึกจริง</button><button class="mini-link" data-edit-plan="${escapeHtml(p.id)}">แก้ไข</button><button class="mini-link danger-text" data-cancel-plan="${escapeHtml(p.id)}">ยกเลิก</button></span></span></article>`).join('') || '<div class="empty">ยังไม่มีแผนรายจ่ายในเดือนนี้</div>';
   const closed=state.monthlyClosings[selectedMonth];
-  setText('closingStatusText',closed?.status==='closed'?`ปิดเดือนแล้ว · Savings Ledger ${money(closed.transferAmount||0)}`:'ตรวจสอบยอดเหลือก่อนยืนยันโอนไป Savings');
+  setText('closingStatusText',closed?.status==='closed'?`ปิดเดือนแล้ว · Savings Cash/Bank ${money(closed.transferAmount||0)}`:'ตรวจสอบยอด Cash/Bank หลังหัก Planned ก่อนบันทึกเข้า Savings');
   $('reviewClosingBtn').textContent=closed?.status==='closed'?'ดูสรุปการปิดเดือน →':'ตรวจสอบ →';
 }
 function renderWealth() {
@@ -401,7 +450,8 @@ function renderBudgetDetail(categoryId) {
   activeCategoryId=categoryId;
   const cat=getMonthBudget().find(x=>x.id===categoryId);if(!cat){notify('ไม่พบหมวดงบนี้');switchPage('budgetPage');return;}
   const cash=categoryState(cat,'cash'),card=categoryState(cat,'card'),planned=cash.planned+card.planned,actualValue=cash.actual+card.actual;
-  const status=cash.over||card.over?'มีช่องทางเกินงบ':cash.percent>=80||card.percent>=80?'ใกล้เต็ม':'อยู่ในงบประมาณ';
+  const forecastOver=cash.remaining<cash.planned||card.remaining<card.planned;
+  const status=cash.over||card.over?'มีรายจ่ายจริงเกินงบ':forecastOver?'คาดว่ารายจ่ายตามแผนจะเกินงบ':cash.percent>=80||card.percent>=80?'ใกล้เต็ม':'อยู่ในงบประมาณ';
   $('detailIcon').textContent=cat.icon||iconFor(cat.name);setText('detailName',cat.name);setText('detailMonth',fmtMonth(selectedMonth));setText('detailStatus',status);
   setText('detailBudget',money(cash.budget+card.budget));setText('detailActual',money(actualValue));setText('detailRemaining',money(Math.max(0,cash.remaining)+Math.max(0,card.remaining)));
   setText('detailCashBudget',money(cash.budget));setText('detailCashActual',money(cash.actual));setText('detailCashPlanned',money(cash.planned));setText('detailCashRemaining',(cash.remaining<0?'-':'')+money(Math.abs(cash.remaining)));
@@ -409,7 +459,7 @@ function renderBudgetDetail(categoryId) {
   $('detailCashProgress').style.width=progressWidth(cash.actual,cash.budget)+'%';$('detailCashProgress').classList.toggle('over',cash.over);
   $('detailCardProgress').style.width=progressWidth(card.actual,card.budget)+'%';$('detailCardProgress').classList.toggle('over',card.over);
   setText('detailPlanned',money(planned));setText('detailForecast',money(actualValue+planned));
-  const items=monthTransactions().filter(t=>t.type==='expense'&&t.category===cat.name).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const items=monthTransactions().filter(t=>t.type==='expense'&&categoryKey(t.category)===categoryKey(cat.name)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   $('detailTransactions').innerHTML=items.map(t=>transactionRow(t,true)).join('')||'<div class="empty">ยังไม่มีรายการในหมวดนี้</div>';
   switchPage('budgetDetailPage');
 }
@@ -463,50 +513,145 @@ function openingClosing() {
   const stats=monthBudgetStats(),closing=state.monthlyClosings[selectedMonth],alreadyClosed=closing?.status==='closed';
   setText('closingMonthLabel',fmtMonth(selectedMonth));
   $('closingRows').innerHTML=stats.rows.flatMap(r=>[
-    {name:r.cat.name,icon:r.cat.icon||iconFor(r.cat.name),label:'Cash / Bank',state:r.cash},
-    {name:r.cat.name,icon:r.cat.icon||iconFor(r.cat.name),label:'Credit Card',state:r.card}
-  ]).filter(x=>x.state.budget>0||x.state.actual>0).map(x=>{
-    const value=x.state.remaining<0?`-${money(Math.abs(x.state.remaining))}`:money(x.state.remaining);
-    return `<div class="closing-row"><span>${escapeHtml(x.icon)} ${escapeHtml(x.name)} <small>${x.label} · ใช้จริง ${money(x.state.actual)} / งบ ${money(x.state.budget)}</small></span><b class="${x.state.over?'negative':'positive'}">${value}</b></div>`;
+    {name:r.cat.name,icon:r.cat.icon||iconFor(r.cat.name),label:'Cash / Bank · หัก Planned แล้ว',state:r.cash,transfer:true},
+    {name:r.cat.name,icon:r.cat.icon||iconFor(r.cat.name),label:'Credit Card · ไม่โอนเข้า Savings',state:r.card,transfer:false}
+  ]).filter(x=>x.state.budget>0||x.state.actual>0||x.state.planned>0).map(x=>{
+    const forecastRemaining=round2(x.state.remaining-x.state.planned);
+    const value=forecastRemaining<0?`-${money(Math.abs(forecastRemaining))}`:money(forecastRemaining);
+    return `<div class="closing-row"><span>${escapeHtml(x.icon)} ${escapeHtml(x.name)} <small>${x.label} · ใช้จริง ${money(x.state.actual)} · Planned ${money(x.state.planned)} · งบ ${money(x.state.budget)}</small></span><b class="${forecastRemaining<0?'negative':'positive'}">${value}</b></div>`;
   }).join('')||'<div class="empty">ยังไม่มีหมวดงบที่กำหนดวงเงิน</div>';
-  setText('closingTotal',money(alreadyClosed?(closing.transferAmount||0):stats.surplus));
-  $('closingFootnote').textContent=alreadyClosed?'เดือนนี้ปิดแล้ว หากแก้ไขธุรกรรมย้อนหลัง ระบบจะบันทึก Adjustment แยกตาม Cash/Bank และ Credit Card โดยไม่สร้างรายการโอนซ้ำ':'ยอดเหลือของแต่ละช่องทางจะเตรียมเข้า Savings แยกตามหมวด ช่องทางที่เกินงบจะแสดงติดลบและไม่หักล้างกับอีกช่องทาง';
-  $('confirmClosingBtn').hidden=alreadyClosed;$('closedInfo').hidden=!alreadyClosed;
-  if(alreadyClosed){$('closedInfo').textContent=`ปิดเมื่อ ${new Date(closing.confirmedAt).toLocaleString('th-TH')} · ${state.savingsLedger.filter(x=>x.month===selectedMonth).length} รายการใน Savings Ledger · ยอดปัจจุบัน ${money(closing.transferAmount||0)}`;}
+  setText('closingTotal',money(alreadyClosed?(closing.transferAmount||0):stats.forecastCashRemaining));
+  const notes=[];
+  if(stats.plannedCash>0.004) notes.push(`กัน Planned Cash/Bank ${money(stats.plannedCash)} ไว้แล้ว`);
+  if(hasUnbudgetedCash(stats)) notes.push(`ต้องจัดหมวดรายการ Cash / Bank นอกงบก่อนปิดเดือน: Planned ${money(stats.unbudgetedPlannedCash)} / Actual ${money(stats.unbudgetedActualCash)}`);
+  if(stats.unbudgetedPlannedCard>0.004||stats.unbudgetedActualCard>0.004) notes.push(`มีรายการ Credit Card นอกงบ Planned ${money(stats.unbudgetedPlannedCard)} / Actual ${money(stats.unbudgetedActualCard)} ซึ่งไม่รวมใน Savings`);
+  notes.push('โอนเฉพาะยอดเหลือ Cash / Bank หลังหัก Actual และ Planned ที่อยู่ในหมวดงบ; Credit Card ไม่ถือเป็นเงินสด');
+  $('closingFootnote').textContent=alreadyClosed?`เดือนนี้ปิดแล้ว หากแก้ไขธุรกรรมหรือ Planned ย้อนหลัง ระบบจะปรับ Savings Ledger เฉพาะ Cash / Bank · ${notes.join(' · ')}`:notes.join(' · ');
+  $('confirmClosingBtn').hidden=alreadyClosed;$('confirmClosingBtn').disabled=!alreadyClosed&&hasUnbudgetedCash(stats);$('confirmClosingBtn').textContent=hasUnbudgetedCash(stats)?'จัดหมวด Cash / Bank นอกงบก่อน':'ยืนยันปิดเดือน';$('closedInfo').hidden=!alreadyClosed;
+  if(alreadyClosed){$('closedInfo').textContent=`ปิดเมื่อ ${new Date(closing.confirmedAt).toLocaleString('th-TH')} · ${state.savingsLedger.filter(x=>x.month===selectedMonth).length} รายการใน Savings Ledger · ยอด Cash / Bank ${money(closing.transferAmount||0)}`;}
   openDialog('closingDialog');
 }
 function closeMonth() {
   const month=selectedMonth;
   if(state.monthlyClosings[month]?.status==='closed'){notify('เดือนนี้ปิดไปแล้ว ไม่สร้างรายการซ้ำ');openingClosing();return;}
+  if(hasUnbudgetedCash(monthBudgetStats(month))){notify('ยังปิดเดือนไม่ได้: กรุณาจัดหมวด Planned / Actual แบบ Cash / Bank ที่อยู่นอกงบก่อน เพื่อไม่ให้ยอด Savings คลาดเคลื่อน');openingClosing();return;}
+  const previousState=JSON.stringify(state);
   const closing={id:uid(),month,status:'closed',confirmedAt:new Date().toISOString(),transferAmount:0};
   state.monthlyClosings[month]=closing;
   syncClosedMonth(month);
   if(saveState()) {notify('ปิดเดือนและบันทึก Savings Ledger แล้ว');renderAll();openingClosing();}
+  else {state=JSON.parse(previousState);renderAll();openingClosing();}
 }
 function formatStorageBackup() {
   const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
-  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`STARK-3.1.2-Backup-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notify('ดาวน์โหลด Backup แล้ว');
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`STARK-3.1.4-Backup-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notify('ดาวน์โหลด Backup แล้ว');
 }
 function validateBackup(x) {
-  if(!x||![3,4,5].includes(Number(x.schemaVersion))||!Array.isArray(x.transactions)||!x.budgets||typeof x.budgets!=='object'||!Array.isArray(x.assets)) throw new Error('ไฟล์นี้ไม่ใช่ Backup ของ STARK V3');
-  const ids=new Set();for(const t of x.transactions){if(!t.id||ids.has(t.id)||!Number.isFinite(Number(t.amount))||Number(t.amount)<=0||!t.date)throw new Error('พบธุรกรรมที่ไม่ถูกต้องหรือ ID ซ้ำ');ids.add(t.id);}
-  if(x.plannedExpenses!==undefined&&!Array.isArray(x.plannedExpenses))throw new Error('ข้อมูล Planned Expenses ไม่ถูกต้อง');
+  const fail=message=>{throw new Error(message);};
+  const hasArray=(key)=>x[key]===undefined||Array.isArray(x[key]);
+  const hasObject=(key)=>x[key]===undefined||isRecord(x[key]);
+  const validAmount=(v,allowZero=true,allowNegative=false)=>{
+    if((typeof v!=='number'&&typeof v!=='string')||(typeof v==='string'&&!v.trim()))return false;
+    const n=Number(v);return Number.isFinite(n)&&(allowNegative||n>=0)&&(allowZero||n>0);
+  };
+  const checkIds=(rows,label,required=false)=>{
+    const ids=new Set();
+    for(const row of rows){
+      if(!isRecord(row))fail(`พบข้อมูล ${label} ที่ไม่ใช่ Object`);
+      if(required&&!String(row.id||'').trim())fail(`พบ ${label} ที่ไม่มี ID`);
+      if(row.id!==undefined&&row.id!==null&&row.id!==''){
+        const id=String(row.id);if(ids.has(id))fail(`พบ ID ${label} ซ้ำ: ${id}`);ids.add(id);
+      }
+    }
+  };
+  if(!isRecord(x)||![3,4,5].includes(Number(x.schemaVersion)))fail('ไฟล์นี้ไม่ใช่ Backup ของ STARK V3 หรือไม่รองรับ Schema');
+  if(!Array.isArray(x.transactions)||!Array.isArray(x.assets)||!isRecord(x.budgets))fail('Backup ขาดข้อมูลหลัก (Transactions / Assets / Budgets)');
+  for(const key of ['plannedExpenses','completedSchedules','budgetTemplates','savingsLedger'])if(!hasArray(key))fail(`ข้อมูล ${key} ต้องเป็น Array`);
+  for(const key of ['monthlyBudgets','monthlyClosings'])if(!hasObject(key))fail(`ข้อมูล ${key} ต้องเป็น Object`);
+  const txTypes=new Set(['income','expense','payment','saving','transfer']);
+  const statuses=new Set(['ACTUAL','PENDING','TEST','VOID']);
+  checkIds(x.transactions,'ธุรกรรม',Number(x.schemaVersion)>=5);
+  for(const t of x.transactions){
+    if(!txTypes.has(t.type))fail(`ประเภทธุรกรรมไม่ถูกต้อง: ${t.type||'ไม่ระบุ'}`);
+    if(!validAmount(t.amount,false)||!validDate(t.date))fail(`ข้อมูลจำนวนเงินหรือวันที่ของธุรกรรม ${t.id} ไม่ถูกต้อง`);
+    if(t.status!==undefined&&!statuses.has(String(t.status).toUpperCase()))fail(`สถานะธุรกรรม ${t.id} ไม่ถูกต้อง`);
+    if(t.type==='expense'&&t.method!==undefined&&!['cash','bank','card'].includes(t.method))fail(`ช่องทางชำระของธุรกรรม ${t.id} ไม่ถูกต้อง`);
+  }
+  checkIds(x.assets,'สินทรัพย์');
+  for(const a of x.assets){
+    if(a.name!==undefined&&typeof a.name!=='string')fail('ชื่อสินทรัพย์ไม่ถูกต้อง');
+    if(a.kind!==undefined&&!['asset','debt'].includes(a.kind))fail(`ประเภทสินทรัพย์ ${a.name||''} ไม่ถูกต้อง`);
+    if(a.value!==undefined&&!validAmount(a.value,true))fail(`มูลค่าสินทรัพย์ ${a.name||''} ไม่ถูกต้อง`);
+  }
+  const plans=safeArray(x.plannedExpenses);checkIds(plans,'Planned Expense');
+  for(const p of plans){
+    if(typeof p.name!=='string'||!p.name.trim()||!validAmount(p.amount,false)||!validDate(p.date))fail(`ข้อมูล Planned Expense ${p.id||''} ไม่ถูกต้อง`);
+    if(p.method!==undefined&&!['cash','bank','card'].includes(p.method))fail(`ช่องทางของ Planned Expense ${p.name} ไม่ถูกต้อง`);
+    if(p.repeat!==undefined&&!['once','monthly','yearly'].includes(p.repeat))fail(`รูปแบบการเกิดซ้ำของ Planned Expense ${p.name} ไม่ถูกต้อง`);
+    if(p.until!==undefined&&p.until!==''&&(!validDate(p.until)||p.until<p.date))fail(`วันสิ้นสุดของ Planned Expense ${p.name} ไม่ถูกต้อง`);
+    if(p.status!==undefined&&!['active','cancelled'].includes(p.status))fail(`สถานะ Planned Expense ${p.name} ไม่ถูกต้อง`);
+  }
+  if(x.completedSchedules!==undefined){
+    const seenSchedules=new Set();
+    for(const value of x.completedSchedules){
+      if(typeof value!=='string'||!value.includes('|'))fail('ข้อมูล Completed Schedules ไม่ถูกต้อง');
+      const split=value.lastIndexOf('|'),id=value.slice(0,split),month=value.slice(split+1);
+      if(!id||!validMonth(month)||seenSchedules.has(value))fail('ข้อมูล Completed Schedules มี ID/เดือนผิดหรือซ้ำ');
+      seenSchedules.add(value);
+    }
+  }
+  const checkBudgetRows=(rows,label,uniqueNames=true)=>{
+    if(!Array.isArray(rows))fail(`${label} ต้องเป็น Array`);
+    checkIds(rows,label);
+    const names=new Set();
+    for(const row of rows){
+      if(typeof row.name!=='string'||!row.name.trim())fail(`${label} มีชื่อหมวดว่าง`);
+      const key=categoryKey(row.name);
+      if(uniqueNames&&names.has(key))fail(`${label} มีชื่อหมวดซ้ำ: ${row.name}`);
+      names.add(key);
+      for(const field of ['amount','cashAmount','cardAmount'])if(row[field]!==undefined&&!validAmount(row[field],true))fail(`${label} หมวด ${row.name} มี ${field} ไม่ถูกต้อง`);
+    }
+  };
+  for(const [month,budget] of Object.entries(x.budgets)){
+    if(!validMonth(month)||!isRecord(budget))fail(`โครงสร้างงบเดิมของเดือน ${month} ไม่ถูกต้อง`);
+    for(const channel of ['cash','card'])if(budget[channel]!==undefined)checkBudgetRows(budget[channel],`งบ ${month} ${channel}`);
+  }
+  for(const [month,rows] of Object.entries(x.monthlyBudgets||{})){
+    if(!validMonth(month))fail(`เดือนใน Monthly Budgets ไม่ถูกต้อง: ${month}`);
+    checkBudgetRows(rows,`Monthly Budget ${month}`);
+  }
+  if(x.budgetTemplates!==undefined){
+    checkBudgetRows(x.budgetTemplates,'Budget Template',false);
+    const activeNames=new Set();
+    for(const template of x.budgetTemplates.filter(row=>row.active!==false)){const key=categoryKey(template.name);if(activeNames.has(key))fail(`Budget Template มีชื่อหมวดที่เปิดใช้งานซ้ำ: ${template.name}`);activeNames.add(key);}
+  }
+  const ledger=safeArray(x.savingsLedger);checkIds(ledger,'Savings Ledger');
+  for(const row of ledger){
+    if(!validMonth(row.month)||!validAmount(row.amount,true,true))fail('ข้อมูล Savings Ledger ไม่ถูกต้อง');
+    if(row.channel!==undefined&&!['cash','card'].includes(row.channel))fail('ช่องทาง Savings Ledger ไม่ถูกต้อง');
+  }
+  for(const [month,closing] of Object.entries(x.monthlyClosings||{})){
+    if(!validMonth(month)||!isRecord(closing))fail(`ข้อมูล Monthly Closing เดือน ${month} ไม่ถูกต้อง`);
+    if(closing.month!==undefined&&closing.month!==month)fail(`เดือนภายใน Monthly Closing ไม่ตรงกับ Key: ${month}`);
+    if(closing.status!==undefined&&closing.status!=='closed')fail(`สถานะ Monthly Closing เดือน ${month} ไม่ถูกต้อง`);
+    if(closing.transferAmount!==undefined&&!validAmount(closing.transferAmount,true,true))fail(`ยอดปิดเดือน ${month} ไม่ถูกต้อง`);
+  }
+  return true;
 }
 function saveTransaction(oldItem=null) {
   const amount=Number($('txAmount').value),date=$('txDate').value,type=$('txType').value;
-  if(!Number.isFinite(amount)||amount<=0||!date){notify('กรุณาตรวจสอบจำนวนเงินและวันที่');return;}
+  if(!Number.isFinite(amount)||amount<=0||!validDate(date)){notify('กรุณาตรวจสอบจำนวนเงินและวันที่');return;}
   const category=type==='expense'?$('txCategory').value.trim():type==='payment'?'ชำระบัตรเครดิต':type==='income'?($('incomeClass').value==='special'?'รายรับพิเศษ':'รายรับประจำ'):$('txNote').value.trim()||type;
   if(type==='expense'&&!category){notify('กรุณาเลือกหมวดงบ');return;}
   const item={id:$('txId').value||uid(),type,amount,date,status:$('txStatus').value,category,method:type==='expense'?$('txMethod').value:'cash',incomeClass:type==='income'?$('incomeClass').value:'regular',note:$('txNote').value.trim()};
+  const previousState=JSON.stringify(state);
   const oldMonth=oldItem?.date?.slice(0,7);const scheduleRef=oldItem?.scheduleId?{id:oldItem.scheduleId,month:oldItem.scheduleMonth}:pendingScheduleLink?{id:pendingScheduleLink.id,month:pendingScheduleLink.month}:null;
-  if(scheduleRef){item.scheduleId=scheduleRef.id;item.scheduleMonth=scheduleRef.month;}
+  if(scheduleRef&&type==='expense'){item.scheduleId=scheduleRef.id;item.scheduleMonth=scheduleRef.month;}
   if(oldItem){const idx=state.transactions.findIndex(t=>t.id===oldItem.id);if(idx>=0)state.transactions[idx]=item;else state.transactions.push(item);}else state.transactions.push(item);
-  if(scheduleRef){
-    state.completedSchedules=state.completedSchedules.filter(k=>k!==scheduleKey(scheduleRef.id,scheduleRef.month));
-    if(item.status==='ACTUAL')state.completedSchedules.push(scheduleKey(scheduleRef.id,date.slice(0,7)));
-  }
-  const newMonth=date.slice(0,7);const adjusted=syncClosedMonths([oldMonth,newMonth]);
+  if(scheduleRef)syncScheduleCompletion(scheduleRef,type,item.status);
+  const newMonth=date.slice(0,7);const adjusted=syncClosedMonths([oldMonth,newMonth,scheduleRef?.month]);
   if(saveState()){closeDialog('txDialog');pendingScheduleLink=null;renderAll();if($('budgetDetailPage').classList.contains('active'))renderBudgetDetail(activeCategoryId);notify(adjusted?'บันทึกรายการแล้ว และปรับยอด Savings ของเดือนที่ปิดไว้':'บันทึกรายการแล้ว');}
+  else {state=JSON.parse(previousState);renderAll();}
 }
 
 function bindEvents() {
@@ -526,6 +671,7 @@ function bindEvents() {
   $('categoryForm').addEventListener('submit',e=>{
     e.preventDefault();const mode=$('categoryMode').value,id=$('categoryId').value,name=$('categoryName').value.trim(),cashAmount=Number($('categoryCashAmount').value||0),cardAmount=Number($('categoryCardAmount').value||0),icon=$('categoryIcon').value;
     if(!name||!Number.isFinite(cashAmount)||cashAmount<0||!Number.isFinite(cardAmount)||cardAmount<0){notify('กรุณาตรวจสอบชื่อหมวดและวงเงินทั้งสองช่องทาง');return;}
+    const previousState=JSON.stringify(state);
     if(mode==='month'){
       const cat=getMonthBudget().find(x=>x.id===id);if(!cat)return notify('ไม่พบหมวดงบ');cat.cashAmount=cashAmount;cat.cardAmount=cardAmount;cat.amount=round2(cashAmount+cardAmount);
     } else {
@@ -541,6 +687,7 @@ function bindEvents() {
     }
     const adjusted=syncClosedMonth(selectedMonth);
     if(saveState()){closeDialog('categoryDialog');renderAll();notify(adjusted?'อัปเดตงบและปรับยอด Savings แล้ว':'บันทึกงบแล้ว');}
+    else {state=JSON.parse(previousState);renderAll();}
   });
   $('manageTemplateBtn').addEventListener('click',openTemplateManager);
   $('addCategoryBtn').addEventListener('click',()=>openCategory('template'));
@@ -548,7 +695,7 @@ function bindEvents() {
   $('templateList').addEventListener('click',e=>{
     const edit=e.target.closest('[data-edit-template]'),remove=e.target.closest('[data-remove-template]');
     if(edit){const t=state.budgetTemplates.find(x=>x.id===edit.dataset.editTemplate);if(t){closeDialog('templateDialog');openCategory('template',t);}}
-    if(remove){const t=state.budgetTemplates.find(x=>x.id===remove.dataset.removeTemplate);if(t&&confirm(`นำ “${t.name}” ออกจาก Template สำหรับเดือนใหม่? ข้อมูลเดือนเก่าจะยังอยู่`)){t.active=false;saveState();openTemplateManager();renderAll();notify('นำออกจาก Template แล้ว');}}
+    if(remove){const t=state.budgetTemplates.find(x=>x.id===remove.dataset.removeTemplate);if(t&&confirm(`นำ “${t.name}” ออกจาก Template สำหรับเดือนใหม่? ข้อมูลเดือนเก่าจะยังอยู่`)){const previousState=JSON.stringify(state);t.active=false;if(saveState()){openTemplateManager();renderAll();notify('นำออกจาก Template แล้ว');}else{state=JSON.parse(previousState);renderAll();}}}
   });
   $('budgetCategories').addEventListener('click',e=>{const b=e.target.closest('[data-open-budget]');if(b)renderBudgetDetail(b.dataset.openBudget);});
   $('homeBudgetList').addEventListener('click',e=>{const b=e.target.closest('[data-open-budget]');if(b){switchPage('budgetPage');renderBudgetDetail(b.dataset.openBudget);}});
@@ -558,30 +705,35 @@ function bindEvents() {
   $('addPlanBtn').addEventListener('click',()=>openPlan());$('planRepeat').addEventListener('change',()=>$('planUntilWrap').hidden=$('planRepeat').value==='once');
   $('planForm').addEventListener('submit',e=>{
     e.preventDefault();const id=$('planId').value,name=$('planName').value.trim(),category=$('planCategory').value,amount=Number($('planAmount').value),date=$('planDate').value;
-    if(!name||!category||!Number.isFinite(amount)||amount<=0||!date){notify('กรุณาตรวจสอบแผนรายจ่าย');return;}
-    const plan={id:id||uid(),name,category,amount,date,method:$('planMethod').value,repeat:$('planRepeat').value,until:$('planUntil').value,note:$('planNote').value.trim(),status:'active'};
+    const method=$('planMethod').value,repeat=$('planRepeat').value,until=$('planUntil').value;
+    if(!name||!category||!Number.isFinite(amount)||amount<=0||!validDate(date)||!['cash','bank','card'].includes(method)||!['once','monthly','yearly'].includes(repeat)||(until&&(!validDate(until)||until<date))){notify('กรุณาตรวจสอบชื่อ จำนวนเงิน วันที่ ช่องทาง และช่วงเวลาของแผน');return;}
+    const previousState=JSON.stringify(state);
+    const plan={id:id||uid(),name,category,amount,date,method,repeat,until,note:$('planNote').value.trim(),status:'active'};
     if(id){const idx=state.plannedExpenses.findIndex(p=>p.id===id);if(idx>=0)state.plannedExpenses[idx]=plan;else state.plannedExpenses.push(plan);}else state.plannedExpenses.push(plan);
-    if(saveState()){closeDialog('planDialog');renderAll();notify('บันทึกแผนรายจ่ายแล้ว');}
+    const adjusted=syncClosedMonths(Object.keys(state.monthlyClosings));
+    if(saveState()){closeDialog('planDialog');renderAll();notify(adjusted?'บันทึกแผนและปรับ Savings ของเดือนที่ปิดแล้ว':'บันทึกแผนรายจ่ายแล้ว');}
+    else {state=JSON.parse(previousState);renderAll();}
   });
   $('plannedList').addEventListener('click',e=>{
     const record=e.target.closest('[data-record-plan]'),edit=e.target.closest('[data-edit-plan]'),cancel=e.target.closest('[data-cancel-plan]');
     if(record){const p=state.plannedExpenses.find(x=>x.id===record.dataset.recordPlan);if(p){const month=record.dataset.occMonth;const day=Math.min(Number(p.date.slice(-2)),monthEnd(month));openTransaction(null,{...p,date:p.repeat==='once'?p.date:`${month}-${String(day).padStart(2,'0')}`,month,category:p.category||p.name});}}
     if(edit){const p=state.plannedExpenses.find(x=>x.id===edit.dataset.editPlan);if(p)openPlan(p);}
-    if(cancel){const p=state.plannedExpenses.find(x=>x.id===cancel.dataset.cancelPlan);if(p&&confirm('ยกเลิกแผนรายจ่ายนี้?')){p.status='cancelled';saveState();renderAll();notify('ยกเลิกแผนแล้ว');}}
+    if(cancel){const p=state.plannedExpenses.find(x=>x.id===cancel.dataset.cancelPlan);if(p&&confirm('ยกเลิกแผนรายจ่ายนี้?')){const previousState=JSON.stringify(state);p.status='cancelled';const adjusted=syncClosedMonths(Object.keys(state.monthlyClosings));if(saveState()){renderAll();notify(adjusted?'ยกเลิกแผนและปรับ Savings ของเดือนที่ปิดแล้ว':'ยกเลิกแผนแล้ว');}else{state=JSON.parse(previousState);renderAll();}}}
   });
   $('addAssetBtn').addEventListener('click',()=>openAsset());
   $('assetForm').addEventListener('submit',e=>{
     e.preventDefault();const id=$('assetId').value,kind=$('assetKind').value,category=$('assetCategory').value,name=$('assetName').value.trim(),value=Number($('assetValue').value);
     if(!name||!Number.isFinite(value)||value<0){notify('กรุณาตรวจสอบข้อมูลสินทรัพย์');return;}
+    const previousState=JSON.stringify(state);
     const item={id:id||uid(),kind,category,name,value};if(id){const idx=state.assets.findIndex(x=>x.id===id);if(idx>=0)state.assets[idx]=item;}else state.assets.push(item);
-    if(saveState()){closeDialog('assetDialog');renderAll();notify('บันทึกข้อมูลแล้ว');}
+    if(saveState()){closeDialog('assetDialog');renderAll();notify('บันทึกข้อมูลแล้ว');}else{state=JSON.parse(previousState);renderAll();}
   });
   $('assetList').addEventListener('click',e=>{
     const edit=e.target.closest('[data-edit-asset]'),del=e.target.closest('[data-delete-asset]');
     if(edit){const a=state.assets.find(x=>x.id===edit.dataset.editAsset);if(a)openAsset(a);}
-    if(del&&confirm('ลบข้อมูลนี้หรือไม่?')){state.assets=state.assets.filter(x=>x.id!==del.dataset.deleteAsset);saveState();renderAll();notify('ลบข้อมูลแล้ว');}
+    if(del&&confirm('ลบข้อมูลนี้หรือไม่?')){const previousState=JSON.stringify(state);state.assets=state.assets.filter(x=>x.id!==del.dataset.deleteAsset);if(saveState()){renderAll();notify('ลบข้อมูลแล้ว');}else{state=JSON.parse(previousState);renderAll();}}
   });
-  $('reviewClosingBtn').addEventListener('click',openingClosing);$('confirmClosingBtn').addEventListener('click',()=>{if(confirm('ยืนยันปิดเดือนนี้และบันทึกยอดส่วนเกินเข้า Savings Ledger?'))closeMonth();});
+  $('reviewClosingBtn').addEventListener('click',openingClosing);$('confirmClosingBtn').addEventListener('click',()=>{if(confirm('ยืนยันปิดเดือนนี้หรือไม่? ระบบจะบันทึกเฉพาะยอด Cash/Bank หลังหัก Actual และ Planned ที่ยังค้างในหมวดงบ โดยไม่รวม Credit Card'))closeMonth();});
   $('transactionList').addEventListener('click',handleTransactionActions);
   $('detailTransactions').addEventListener('click',handleTransactionActions);
   $('homeRecent').addEventListener('click',handleTransactionActions);
@@ -589,7 +741,7 @@ function bindEvents() {
   $('exportBtn').addEventListener('click',formatStorageBackup);
   $('importFile').addEventListener('change',async e=>{
     const file=e.target.files?.[0];if(!file)return;
-    try{const data=JSON.parse(await file.text());validateBackup(data);if(!confirm('นำเข้า Backup และแทนที่ข้อมูล STARK ปัจจุบันหรือไม่?'))return;state=normalizeState(data);if(saveState()){addMonthBudgetIfMissing(selectedMonth);renderAll();notify('นำเข้า Backup สำเร็จ');}}
+    try{const data=JSON.parse(await file.text());validateBackup(data);if(!confirm('นำเข้า Backup และแทนที่ข้อมูล STARK ปัจจุบันหรือไม่?'))return;const previousState=state;state=normalizeState(data);if(saveState()){addMonthBudgetIfMissing(selectedMonth);renderAll();notify('นำเข้า Backup สำเร็จ');}else{state=previousState;renderAll();}}
     catch(err){notify(err.message||'นำเข้า Backup ไม่สำเร็จ');}finally{e.target.value='';}
   });
 }
@@ -597,8 +749,8 @@ function handleTransactionActions(e) {
   const edit=e.target.closest('[data-edit-tx]'),voidBtn=e.target.closest('[data-void-tx]');
   if(edit){const t=state.transactions.find(x=>x.id===edit.dataset.editTx);if(t)openTransaction(t);}
   if(voidBtn){const t=state.transactions.find(x=>x.id===voidBtn.dataset.voidTx);if(t&&confirm('ยกเลิกรายการนี้? รายการจะยังอยู่ในประวัติ')){
-    const month=t.date?.slice(0,7);t.status='VOID';if(t.scheduleId&&t.scheduleMonth)state.completedSchedules=state.completedSchedules.filter(k=>k!==scheduleKey(t.scheduleId,t.scheduleMonth));
-    const adjusted=syncClosedMonth(month);saveState();renderAll();notify(adjusted?'ยกเลิกรายการและปรับยอด Savings แล้ว':'ยกเลิกรายการแล้ว');
+    const previousState=JSON.stringify(state),month=t.date?.slice(0,7);t.status='VOID';if(t.scheduleId&&t.scheduleMonth)state.completedSchedules=state.completedSchedules.filter(k=>k!==scheduleKey(t.scheduleId,t.scheduleMonth));
+    const adjusted=syncClosedMonths([month,t.scheduleMonth]);if(saveState()){renderAll();notify(adjusted?'ยกเลิกรายการและปรับยอด Savings แล้ว':'ยกเลิกรายการแล้ว');}else{state=JSON.parse(previousState);renderAll();}
   }}
 }
 
@@ -609,6 +761,7 @@ function init() {
   bindEvents();
   syncTxFields();
   renderAll();
+  if(startupNotice)notify(startupNotice);
 }
 init();
 })();
