@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 
-// STARK 3.1.4 — planned-aware Savings closing, closed-month resync and hardened backup validation.
+// STARK 3.1.5 — closed-month unbudgeted expense guard and reconciliation review safety.
 const KEY = 'stark_financial_os_v3_core';
 const SCHEMA = 5;
 const $ = id => document.getElementById(id);
@@ -275,6 +275,20 @@ function monthBudgetStats(month=selectedMonth) {
   return {cats,rows,total,cashTotal,cardTotal,actual:actualValue,cashActual,cardActual,planned,plannedCash,plannedCard,surplus,over,overCount,forecast:actualValue+planned,forecastCashRemaining,forecastCardRemaining,forecastCashOver,forecastCardOver,unbudgetedPlanned:unbudgetedPlannedCash+unbudgetedPlannedCard,unbudgetedActual:unbudgetedActualCash+unbudgetedActualCard,unbudgetedPlannedCash,unbudgetedPlannedCard,unbudgetedActualCash,unbudgetedActualCard,unbudgetedPlanCount:unbudgetedPlans.length};
 }
 function hasUnbudgetedCash(stats) { return Number(stats?.unbudgetedPlannedCash||0)+Number(stats?.unbudgetedActualCash||0)>0.004; }
+function isBudgetedCategory(month,category) {
+  const rows=Array.isArray(state.monthlyBudgets[month])?state.monthlyBudgets[month]:[];
+  return rows.some(row=>categoryKey(row.name)===categoryKey(category));
+}
+function closedMonthHasUnbudgetedCash(month) {
+  const rows=Array.isArray(state.monthlyBudgets[month])?state.monthlyBudgets[month]:[];
+  const names=new Set(rows.map(row=>categoryKey(row.name)));
+  const unbudgetedActual=monthTransactions(month).some(t=>actual(t)&&t.type==='expense'&&t.method!=='card'&&!names.has(categoryKey(t.category)));
+  const unbudgetedPlanned=occurrencesForMonth(month).some(p=>paymentChannel(p.method)==='cash'&&!names.has(categoryKey(p.category||p.name)));
+  return unbudgetedActual||unbudgetedPlanned;
+}
+function hasUnbudgetedClosedCashPlan(planId) {
+  return Object.keys(state.monthlyClosings).some(month=>state.monthlyClosings[month]?.status==='closed'&&occurrencesForMonth(month).some(p=>p.id===planId&&paymentChannel(p.method)==='cash'&&!isBudgetedCategory(month,p.category||p.name)));
+}
 function ledgerBalance(month,categoryId,channel='cash') {
   return round2(state.savingsLedger.filter(x=>x.month===month&&x.categoryId===categoryId&&(x.channel||'cash')===channel).reduce((s,x)=>s+Number(x.amount||0),0));
 }
@@ -282,21 +296,24 @@ function syncClosedMonth(month) {
   const closing=state.monthlyClosings[month];if(!closing||closing.status!=='closed')return false;
   // Never auto-create a missing historical budget from today's Template while reconciling a closed month.
   const cats=Array.isArray(state.monthlyBudgets[month])?getMonthBudget(month):[];
+  // If new/legacy unbudgeted Cash/Bank activity exists in a closed month, preserve its last known cash ledger.
+  // Do not silently overstate or guess an allocation; mark the closing for user review instead.
+  const needsReview=closedMonthHasUnbudgetedCash(month);
   const keys=new Set();
   for(const cat of cats){keys.add(`${cat.id}|cash`);keys.add(`${cat.id}|card`);}
   for(const entry of state.savingsLedger.filter(x=>x.month===month))keys.add(`${entry.categoryId}|${entry.channel||'cash'}`);
   let changed=false;
   for(const key of keys){
-    const [id,channel]=key.split('|'),cat=cats.find(c=>c.id===id),prior=state.savingsLedger.find(x=>x.month===month&&x.categoryId===id&&(x.channel||'cash')===channel);
+    const splitAt=key.lastIndexOf('|'),id=key.slice(0,splitAt),channel=key.slice(splitAt+1),cat=cats.find(c=>c.id===id),prior=state.savingsLedger.find(x=>x.month===month&&x.categoryId===id&&(x.channel||'cash')===channel);
     // If an old closed month has no stored budget, preserve its historical Cash ledger rather than inventing a budget.
-    const desired=channel==='card'?0:cat?Math.max(0,budgetAmount(cat,'cash')-categoryActual(id,'cash',month)-categoryPlanned(id,'cash',month)):ledgerBalance(month,id,'cash');
+    const desired=channel==='card'?0:needsReview?ledgerBalance(month,id,'cash'):cat?Math.max(0,budgetAmount(cat,'cash')-categoryActual(id,'cash',month)-categoryPlanned(id,'cash',month)):ledgerBalance(month,id,'cash');
     const current=ledgerBalance(month,id,channel),delta=round2(desired-current);
     if(Math.abs(delta)>=0.01){state.savingsLedger.push({id:uid(),month,categoryId:id,categoryName:cat?.name||prior?.categoryName||'หมวดเดิม',channel,amount:delta,kind:closing.initialSyncDone||prior?'adjustment':'surplus',closingId:closing.id,createdAt:new Date().toISOString()});changed=true;}
   }
   const transferAmount=round2(state.savingsLedger.filter(x=>x.month===month&&(x.channel||'cash')==='cash').reduce((s,x)=>s+Number(x.amount||0),0));
   const plannedReserve=round2(cats.reduce((s,cat)=>s+categoryPlanned(cat.id,'cash',month),0));
-  if(Math.abs(Number(closing.transferAmount||0)-transferAmount)>=0.01||Math.abs(Number(closing.plannedReserve||0)-plannedReserve)>=0.01||!closing.initialSyncDone)changed=true;
-  closing.transferAmount=transferAmount;closing.plannedReserve=plannedReserve;closing.initialSyncDone=true;
+  if(Math.abs(Number(closing.transferAmount||0)-transferAmount)>=0.01||Math.abs(Number(closing.plannedReserve||0)-plannedReserve)>=0.01||!closing.initialSyncDone||closing.needsReview!==needsReview)changed=true;
+  closing.transferAmount=transferAmount;closing.plannedReserve=plannedReserve;closing.needsReview=needsReview;closing.initialSyncDone=true;
   if(changed)closing.adjustedAt=new Date().toISOString();
   return changed;
 }
@@ -523,6 +540,7 @@ function openingClosing() {
   setText('closingTotal',money(alreadyClosed?(closing.transferAmount||0):stats.forecastCashRemaining));
   const notes=[];
   if(stats.plannedCash>0.004) notes.push(`กัน Planned Cash/Bank ${money(stats.plannedCash)} ไว้แล้ว`);
+  if(alreadyClosed&&closing.needsReview) notes.push('พบรายการ Cash/Bank นอกหมวดงบในเดือนที่ปิดแล้ว จึงคงยอด Savings เดิมไว้ชั่วคราว กรุณาจัดหมวดและตรวจสอบยอดอีกครั้ง');
   if(hasUnbudgetedCash(stats)) notes.push(`ต้องจัดหมวดรายการ Cash / Bank นอกงบก่อนปิดเดือน: Planned ${money(stats.unbudgetedPlannedCash)} / Actual ${money(stats.unbudgetedActualCash)}`);
   if(stats.unbudgetedPlannedCard>0.004||stats.unbudgetedActualCard>0.004) notes.push(`มีรายการ Credit Card นอกงบ Planned ${money(stats.unbudgetedPlannedCard)} / Actual ${money(stats.unbudgetedActualCard)} ซึ่งไม่รวมใน Savings`);
   notes.push('โอนเฉพาะยอดเหลือ Cash / Bank หลังหัก Actual และ Planned ที่อยู่ในหมวดงบ; Credit Card ไม่ถือเป็นเงินสด');
@@ -544,7 +562,7 @@ function closeMonth() {
 }
 function formatStorageBackup() {
   const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
-  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`STARK-3.1.4-Backup-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notify('ดาวน์โหลด Backup แล้ว');
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`STARK-3.1.5-Backup-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notify('ดาวน์โหลด Backup แล้ว');
 }
 function validateBackup(x) {
   const fail=message=>{throw new Error(message);};
@@ -644,6 +662,8 @@ function saveTransaction(oldItem=null) {
   const category=type==='expense'?$('txCategory').value.trim():type==='payment'?'ชำระบัตรเครดิต':type==='income'?($('incomeClass').value==='special'?'รายรับพิเศษ':'รายรับประจำ'):$('txNote').value.trim()||type;
   if(type==='expense'&&!category){notify('กรุณาเลือกหมวดงบ');return;}
   const item={id:$('txId').value||uid(),type,amount,date,status:$('txStatus').value,category,method:type==='expense'?$('txMethod').value:'cash',incomeClass:type==='income'?$('incomeClass').value:'regular',note:$('txNote').value.trim()};
+  const transactionMonth=date.slice(0,7);
+  if(type==='expense'&&actual(item)&&item.method!=='card'&&state.monthlyClosings[transactionMonth]?.status==='closed'&&!isBudgetedCategory(transactionMonth,category)){notify('บันทึกไม่ได้: เดือนนี้ปิดแล้ว กรุณาเลือกหมวด Cash/Bank ที่มีงบ หรือปรับงบเดือนนั้นก่อน');return;}
   const previousState=JSON.stringify(state);
   const oldMonth=oldItem?.date?.slice(0,7);const scheduleRef=oldItem?.scheduleId?{id:oldItem.scheduleId,month:oldItem.scheduleMonth}:pendingScheduleLink?{id:pendingScheduleLink.id,month:pendingScheduleLink.month}:null;
   if(scheduleRef&&type==='expense'){item.scheduleId=scheduleRef.id;item.scheduleMonth=scheduleRef.month;}
@@ -710,6 +730,8 @@ function bindEvents() {
     const previousState=JSON.stringify(state);
     const plan={id:id||uid(),name,category,amount,date,method,repeat,until,note:$('planNote').value.trim(),status:'active'};
     if(id){const idx=state.plannedExpenses.findIndex(p=>p.id===id);if(idx>=0)state.plannedExpenses[idx]=plan;else state.plannedExpenses.push(plan);}else state.plannedExpenses.push(plan);
+    const unbudgetedClosedPlan=hasUnbudgetedClosedCashPlan(plan.id);
+    if(unbudgetedClosedPlan){state=JSON.parse(previousState);notify('บันทึกไม่ได้: แผน Cash/Bank ที่อยู่ในเดือนปิดแล้วต้องเลือกหมวดที่มีงบในเดือนนั้น');return;}
     const adjusted=syncClosedMonths(Object.keys(state.monthlyClosings));
     if(saveState()){closeDialog('planDialog');renderAll();notify(adjusted?'บันทึกแผนและปรับ Savings ของเดือนที่ปิดแล้ว':'บันทึกแผนรายจ่ายแล้ว');}
     else {state=JSON.parse(previousState);renderAll();}

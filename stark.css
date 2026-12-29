@@ -52,7 +52,7 @@ body.dark .channel-detail{background:var(--surface)}
 .channel-total-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;padding-bottom:11px;border-bottom:1px solid #ffffff20}.channel-total-row>div{min-width:0}.channel-total-row small{display:block;color:#c5d9d0;font-size:9px}.channel-total-row b{display:block;color:#fff;font-size:13px;margin-top:4px;font-variant-numeric:tabular-nums}.channel-detail-meta{gap:8px}.channel-detail-meta>span{min-width:0}.channel-detail-meta b{font-size:9px}
 
 
-/* STARK 3.1.4 — forecast cards designed for simple iPhone reading */
+/* STARK 3.1.5 — forecast cards designed for simple iPhone reading */
 .forecast-outlook{padding:14px;margin-bottom:14px}
 .forecast-outlook .section-head{margin-bottom:10px}
 .forecast-outlook .section-head h2{font-size:14px;line-height:1.35}

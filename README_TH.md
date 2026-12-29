@@ -1,6 +1,12 @@
-# STARK Financial OS 3.1.4
+# STARK Financial OS 3.1.5
 
 รุ่นนี้พัฒนาโดยยึดการใช้งานบน iPhone เป็นหลัก ลดข้อมูลที่ไม่จำเป็นบนหน้าหลัก และเพิ่ม Budget Intelligence โดยแยกวงเงินตามช่องทางชำระเงิน
+
+## อัปเดต 3.1.5 — Closed-month Unbudgeted Safety
+- ป้องกันการเพิ่ม/แก้ Actual Cash/Bank นอกหมวดงบในเดือนที่ปิดแล้ว เพื่อไม่ให้ Savings คลาดเคลื่อน
+- ป้องกันการเพิ่ม/แก้ Planned Cash/Bank นอกหมวดงบที่กระทบเดือนปิดแล้ว
+- หากพบข้อมูล Cash/Bank นอกงบในเดือนปิดจากข้อมูลเดิม/Backup ระบบคงยอด Savings ล่าสุดไว้และติดธง Needs Review แทนการคาดเดายอด
+- ปรับการแยก categoryId/channel ของ Ledger ให้รองรับ ID ที่มีอักขระคั่น
 
 ## อัปเดต 3.1.4 — Closing Integrity & Backup Protection
 - ยอด Planned สรุปจากรายการแผนทุก occurrence ของเดือนที่เลือก ไม่ตกหล่นเมื่อชื่อหมวดไม่ตรงกับ Template
@@ -76,4 +82,4 @@ node tests/logic.test.js
 node tests/smoke.test.js
 ```
 
-ชุดทดสอบ 3.1.4 ครอบคลุม Startup Reconciliation, Planned-aware Savings, การแก้ Planned หลังปิดเดือน, การย้อนรายการ Credit Card เดิม, occurrence ที่เลื่อนวัน, การบล็อก Unbudgeted Cash/Bank, Recurring Plan และ Backup Validation
+ชุดทดสอบ 3.1.5 ครอบคลุม Startup Reconciliation, Planned-aware Savings, การแก้ Planned หลังปิดเดือน, การย้อนรายการ Credit Card เดิม, occurrence ที่เลื่อนวัน, การบล็อก Unbudgeted Cash/Bank, Recurring Plan และ Backup Validation

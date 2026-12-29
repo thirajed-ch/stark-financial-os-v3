@@ -1,4 +1,4 @@
-# STARK 3.1.4 — QA Report
+# STARK 3.1.5 — QA Report
 
 วันที่ตรวจสอบ: 29 ธันวาคม 2026
 
@@ -23,11 +23,20 @@
 | Non-expense transaction linked to Plan | PASS — ไม่ทำเครื่องหมาย Planned Expense ว่าเสร็จ |
 | Unbudgeted Cash/Bank | PASS — ปิดเดือนไม่ได้จนกว่าจะจัดหมวด |
 | Unbudgeted Credit Card | PASS — แจ้งเตือน แต่ไม่กันการปิด Savings Cash |
+| Closed-month unbudgeted Cash/Bank Actual | PASS — บล็อกการเพิ่มรายการใหม่/แก้รายการนอกหมวดในเดือนปิดแล้ว |
+| Closed-month unbudgeted Cash/Bank Planned | PASS — ป้องกันแผนที่กระทบเดือนปิดแล้วและไม่มีหมวดงบ |
+| Legacy closed-month unbudgeted activity | PASS — คงยอด Ledger ล่าสุดและแสดง Needs Review แทนการคาดเดา |
 | Backup validation | PASS — ตรวจวันที่, จำนวนเงิน, ID ซ้ำ, ชื่อหมวดซ้ำ, schedule keys, Budget, Planned, Ledger และ Closing |
 | Close twice / Sync twice | PASS — ไม่สร้างยอดซ้ำ |
 | Storage failure | PASS — ปิดเดือน rollback เมื่อบันทึก Local Storage ไม่สำเร็จ |
 | Chromium headless visual test | NOT RUN — Chromium process ไม่ตอบสนองใน runtime นี้ |
 | iPhone Safari จริง | NOT RUN — ต้องทดสอบบนอุปกรณ์จริง |
+
+## การแก้ไขและปรับปรุงใน 3.1.5
+
+1. **Closed-month unbudgeted guard:** ป้องกัน Actual/Planned Cash/Bank นอกหมวดงบในเดือนปิดแล้ว
+2. **Needs Review safety:** หากข้อมูลเก่ามี Cash/Bank นอกงบ ระบบไม่เดายอด Savings และคงยอด Ledger ล่าสุดไว้จนผู้ใช้จัดหมวด
+3. **Ledger key parsing:** แยก ID และ channel ด้วย delimiter ตัวสุดท้าย
 
 ## การแก้ไขและปรับปรุงใน 3.1.4
 
@@ -41,6 +50,10 @@
 8. **Data safety:** เก็บ Storage Key `stark_financial_os_v3_core` และ Schema 5; ใช้ Adjustment แทนการลบประวัติ Ledger
 
 ## Regression scenarios ที่ผ่าน
+
+- เพิ่ม Actual Cash/Bank นอกหมวดในเดือนปิด → ถูกปฏิเสธ ไม่ทำให้ Savings สูงเกินจริง
+- เพิ่ม/แก้ Planned Cash/Bank นอกหมวดที่เกิดในเดือนปิด → ถูกปฏิเสธ
+- พบรายการ Cash/Bank นอกงบจากข้อมูลเก่าของเดือนปิด → คงยอด Savings เดิมและตั้ง Needs Review
 
 - Cash Budget 5,000, Actual 1,200, Planned Cash 700 → Savings = 3,100 ไม่ใช่ 3,800
 - Card budget ที่เหลือไม่เพิ่ม Savings
