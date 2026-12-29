@@ -1,8 +1,8 @@
-# STARK 3.3.0 — QA Report
+# STARK 3.3.1 — QA Report
 
 ปรับหน้า Budget ให้ใช้งานง่ายบน iPhone โดยคง Storage Key และ Schema 5
 
-# STARK 3.3.0 — Simple Budget Mobile UI QA Report
+# STARK 3.3.1 — Simple Budget Mobile UI QA Report
 
 วันที่ตรวจสอบ: 29 ธันวาคม 2026
 
@@ -13,14 +13,14 @@
 | JavaScript Syntax | PASS — `node --check app.js` |
 | Logic regression | PASS — ตรวจสูตรงบ, Planned, ช่องทางชำระ และ Savings Ledger |
 | DOM/UI smoke test | PASS — HTML IDs ไม่ซ้ำและทุก ID ที่ JavaScript เรียกมีอยู่ |
-| Version / cache-busting | PASS — HTML, CSS, JS และ Manifest เป็น 3.3.0 |
+| Version / cache-busting | PASS — HTML, CSS, JS และ Manifest เป็น 3.3.1 |
 | Budget UI structure | PASS — แยกเงินจริง / งบจัดสรร / หมวดงบ / นอกงบ / Planned |
 | Forecast classification | PASS — รายจ่ายนอกงบไม่ถูกรวมเป็นยอดเกินงบของซอง |
 | Storage Key / Schema | คงเดิม — `stark_financial_os_v3_core` / Schema 5 |
 | Browser visual screenshot | NOT RUN — ยังไม่มีการยืนยันภาพจาก Chromium runtime |
 | iPhone Safari จริง | NOT RUN — ต้องตรวจบนอุปกรณ์จริง |
 
-## การปรับปรุง 3.3.0
+## การปรับปรุง 3.3.1
 
 1. ออกแบบหน้า Budget ใหม่ให้เรียงตามลำดับการตัดสินใจ: สรุปรายรับ–รายจ่ายจริง → งบจัดสรร → หมวดงบ → รายการนอกงบ → Planned
 2. สรุป Actual Income, Actual Expense และส่วนต่างไว้ในการ์ดเดียว โดย Actual Expense รวมรายจ่ายที่ไม่ได้จัดสรรงบด้วย
@@ -198,3 +198,13 @@ node tests/smoke.test.js
 - Storage Key เดิม: `stark_financial_os_v3_core`
 - Schema เดิม: `5`
 - การย้อนยอดใช้ Adjustment ไม่ลบประวัติเดิม
+
+
+## QA เพิ่มเติม — Multi-date Planning 3.3.1
+
+- ตรวจ syntax `app.js` ด้วย `node --check` — PASS
+- `node tests/logic.test.js` — PASS (ชุด regression เดิม)
+- `node tests/smoke.test.js` — PASS (ตรวจ HTML IDs, bootstrap และการมี controls สำหรับ Multi-date)
+- ตรวจจาก source ว่าการสร้างหลายวันสร้าง Planned แยกตามวันที่ โดยแต่ละรายการเป็น `repeat: once` และเชื่อมด้วย `planGroupId` — PASS จากการตรวจโค้ด
+- ยกเลิกชุดแผนทำเครื่องหมาย cancelled เฉพาะรายการในกลุ่มที่ยังค้าง ไม่ลบ Actual — PASS จากการตรวจโค้ด
+- ยังไม่ได้ทดสอบการแสดงผลจริงใน Chromium / iPhone Safari และยังไม่ได้ Deploy ไป GitHub Pages

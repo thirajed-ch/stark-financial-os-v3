@@ -7,14 +7,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./stark.css?v=3.3.0">
-  <title>STARK Financial OS 3.3.0</title>
+  <link rel="stylesheet" href="./stark.css?v=3.3.1">
+  <title>STARK Financial OS 3.3.1</title>
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="#home" data-go="homePage" aria-label="STARK หน้าหลัก">
       <span class="brand-mark">S</span>
-      <span class="brand-copy"><b>STARK</b><small>FINANCIAL OS 3.3.0</small></span>
+      <span class="brand-copy"><b>STARK</b><small>FINANCIAL OS 3.3.1</small></span>
     </a>
     <div class="top-actions">
       <button class="icon-btn" id="themeBtn" type="button" aria-label="เปลี่ยนธีม"><span id="themeIcon">◐</span></button>
@@ -301,14 +301,32 @@
       <button type="button" class="quick-method" data-plan-method="bank">🏦 ธนาคาร</button>
       <button type="button" class="quick-method" data-plan-method="card">💳 บัตรเครดิต</button>
     </div>
-    <label>วันที่คาดว่าจะจ่าย<input id="planDate" type="date" required></label>
-    <input type="hidden" id="planRepeat" value="once">
-    <div class="quick-label-row"><label>ความถี่</label><small>ค่าเริ่มต้น: ครั้งเดียว</small></div>
-    <div class="plan-repeat-list" role="group" aria-label="ความถี่ของแผน">
-      <button type="button" class="quick-method active" data-plan-repeat="once">ครั้งเดียว</button>
-      <button type="button" class="quick-method" data-plan-repeat="monthly">ทุกเดือน</button>
-      <button type="button" class="quick-method" data-plan-repeat="yearly">ทุกปี</button>
+    <div class="quick-label-row"><label>รูปแบบวันที่วางแผน</label><small>เลือกได้ครั้งเดียวหรือหลายวัน</small></div>
+    <div class="plan-repeat-list plan-mode-list" role="group" aria-label="รูปแบบวันที่วางแผน">
+      <button type="button" class="quick-method active" data-plan-mode="single">ครั้งเดียว</button>
+      <button type="button" class="quick-method" data-plan-mode="range">หลายวัน</button>
     </div>
+    <section id="planSingleFields">
+      <label>วันที่คาดว่าจะจ่าย<input id="planDate" type="date" required></label>
+      <input type="hidden" id="planRepeat" value="once">
+      <div class="quick-label-row"><label>ความถี่</label><small>สำหรับแผนที่เกิดซ้ำ</small></div>
+      <div class="plan-repeat-list" role="group" aria-label="ความถี่ของแผน">
+        <button type="button" class="quick-method active" data-plan-repeat="once">ครั้งเดียว</button>
+        <button type="button" class="quick-method" data-plan-repeat="monthly">ทุกเดือน</button>
+        <button type="button" class="quick-method" data-plan-repeat="yearly">ทุกปี</button>
+      </div>
+    </section>
+    <section id="planRangeFields" class="plan-range-panel" hidden>
+      <div class="plan-date-grid">
+        <label>วันที่เริ่มต้น<input id="planStartDate" type="date"></label>
+        <label>วันที่สิ้นสุด<input id="planEndDate" type="date"></label>
+      </div>
+      <label>สร้างรายการตามวันที่<select id="planRangeFrequency"><option value="daily">ทุกวัน</option><option value="weekdays">วันจันทร์–ศุกร์</option><option value="weekends">วันเสาร์–อาทิตย์</option><option value="custom">เลือกวันในสัปดาห์เอง</option></select></label>
+      <div id="planWeekdayChoices" class="plan-weekday-list" hidden>
+        <label><input type="checkbox" value="1" checked> จ.</label><label><input type="checkbox" value="2"> อ.</label><label><input type="checkbox" value="3"> พ.</label><label><input type="checkbox" value="4"> พฤ.</label><label><input type="checkbox" value="5"> ศ.</label><label><input type="checkbox" value="6"> ส.</label><label><input type="checkbox" value="0"> อา.</label>
+      </div>
+      <div id="planRangePreview" class="plan-range-preview" aria-live="polite">เลือกช่วงวันที่เพื่อดูจำนวนรายการและยอดรวม</div>
+    </section>
     <details id="planMore" class="quick-more">
       <summary>ตัวเลือกเพิ่มเติม <span>วันสิ้นสุด · หมายเหตุ</span></summary>
       <div class="quick-more-content">
@@ -342,6 +360,6 @@
   </div></dialog>
 
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="./app.js?v=3.3.0" defer></script>
+  <script src="./app.js?v=3.3.1" defer></script>
 </body>
 </html>

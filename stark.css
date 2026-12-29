@@ -308,7 +308,7 @@ body.dark .quick-type.active,body.dark .quick-category.active,body.dark .quick-m
 .metric-disclaimer{display:block;margin-top:4px;color:var(--muted);font-size:9px;font-style:normal;line-height:1.35;}
 .plan-category-warning{display:block;padding:8px 10px;border:1px solid rgba(215,153,61,.35);border-radius:10px;background:rgba(215,153,61,.08);color:var(--muted);line-height:1.45;}
 
-/* 3.3.0 — simpler Budget page, optimized for one-handed iPhone use */
+/* 3.3.1 — simpler Budget page, optimized for one-handed iPhone use */
 .budget-page-head{margin-bottom:13px;}
 .budget-real-summary{padding:14px;margin:0 0 12px;}
 .budget-real-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:11px;}
@@ -345,3 +345,23 @@ body.dark .quick-type.active,body.dark .quick-category.active,body.dark .quick-m
 .planned-panel-inner{padding:0 0 13px;}
 .planned-panel-inner .primary-btn{margin-top:9px;}
 @media(max-width:380px){.budget-real-grid{gap:5px}.budget-real-grid article{padding:9px 6px}.budget-real-grid small{font-size:8px}.budget-category-card{padding:10px}.budget-category-total strong{font-size:17px}}
+
+/* Multi-date Planned Expenses */
+.plan-range-panel{display:grid;gap:12px;padding:12px;border:1px solid var(--line,#e3e9e5);border-radius:16px;background:var(--surface-soft,#f5f8f6);margin:10px 0;}
+.plan-range-panel[hidden],#planSingleFields[hidden]{display:none!important;}
+.plan-date-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.plan-date-grid label{min-width:0;}
+.plan-date-grid input{width:100%;min-width:0;}
+.plan-weekday-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;}
+.plan-weekday-list[hidden]{display:none!important;}
+.plan-weekday-list label{display:flex;align-items:center;justify-content:center;gap:5px;padding:10px 4px;border:1px solid var(--line,#e3e9e5);border-radius:11px;background:var(--surface,#fff);font-size:13px;}
+.plan-weekday-list input{accent-color:var(--emerald);}
+.plan-range-preview{padding:12px;border-radius:12px;background:var(--surface,#fff);color:var(--muted);font-size:13px;line-height:1.5;}
+.plan-range-preview.is-error{color:var(--danger,#b45309);}
+.plan-preview-summary{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--text);}
+.plan-preview-summary span{display:grid;gap:2px;}
+.plan-preview-summary b{font-size:15px;color:var(--emerald,#159b76);}
+.plan-preview-dates{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0;}
+.plan-preview-dates span{padding:4px 7px;border-radius:7px;background:var(--surface-soft,#f2f5f3);font-size:11px;}
+.plan-range-preview small{display:block;color:var(--muted);margin-top:5px;}
+@media(max-width:380px){.plan-date-grid{grid-template-columns:1fr;}.plan-weekday-list{grid-template-columns:repeat(4,minmax(0,1fr));}}

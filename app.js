@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 
-// STARK 3.3.0 — simplified iPhone Budget UI with clear actual / allocation / planned separation.
+// STARK 3.3.1 — simplified iPhone Budget UI with clear actual / allocation / planned separation.
 const KEY = 'stark_financial_os_v3_core';
 const SCHEMA = 5;
 const $ = id => document.getElementById(id);
@@ -664,6 +664,31 @@ function openCategory(mode='template',cat=null) {
   $('removeMonthCategoryHint').hidden=mode!=='month';
   openDialog('categoryDialog');
 }
+function planRangeDates() {
+  const start=$('planStartDate').value,end=$('planEndDate').value,frequency=$('planRangeFrequency').value;
+  if(!validDate(start)||!validDate(end)||end<start)return {dates:[],error:'กรุณาเลือกวันที่เริ่มต้นและสิ้นสุดให้ถูกต้อง'};
+  const selected=[...($('planWeekdayChoices').querySelectorAll?.('input:checked')||[])].map(x=>Number(x.value));
+  if(frequency==='custom'&&!selected.length)return {dates:[],error:'กรุณาเลือกวันในสัปดาห์อย่างน้อย 1 วัน'};
+  const dates=[];let cursor=new Date(`${start}T12:00:00Z`),last=new Date(`${end}T12:00:00Z`);
+  while(cursor<=last&&dates.length<=366){const day=cursor.getUTCDay();const include=frequency==='daily'||(frequency==='weekdays'&&day>=1&&day<=5)||(frequency==='weekends'&&(day===0||day===6))||(frequency==='custom'&&selected.includes(day));if(include)dates.push(cursor.toISOString().slice(0,10));cursor.setUTCDate(cursor.getUTCDate()+1);}
+  if(dates.length>366)return {dates:[],error:'ช่วงวันที่ยาวเกินไป กรุณาเลือกไม่เกิน 366 รายการ'};
+  if(!dates.length)return {dates:[],error:'ไม่มีวันที่ตรงกับเงื่อนไขที่เลือก'};
+  return {dates,error:''};
+}
+function renderPlanRangePreview() {
+  const preview=$('planRangePreview');if(!preview)return;
+  const result=planRangeDates(),amount=Number($('planAmount').value);
+  if(result.error){preview.textContent=result.error;preview.classList.add('is-error');return;}
+  preview.classList.remove('is-error');
+  const total=Number.isFinite(amount)&&amount>0?amount*result.dates.length:0;
+  preview.innerHTML=`<div class="plan-preview-summary"><span>จำนวนรายการ <b>${result.dates.length} รายการ</b></span><span>ยอดรวม Planned <b>${money(total)}</b></span></div><div class="plan-preview-dates">${result.dates.slice(0,8).map(d=>`<span>${escapeHtml(d)}</span>`).join('')}${result.dates.length>8?`<span>+ อีก ${result.dates.length-8} วัน</span>`:''}</div><small>จำนวนเงินที่กรอกเป็นยอดต่อวัน / ต่อครั้ง</small>`;
+}
+function setPlanMode(mode) {
+  const range=mode==='range';$('planSingleFields').hidden=range;$('planRangeFields').hidden=!range;
+  document.querySelectorAll('[data-plan-mode]').forEach(b=>{const active=b.dataset.planMode===mode;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});
+  $('planDate').required=!range;$('planStartDate').required=range;$('planEndDate').required=range;
+  if(range){const fallback=$('planDate').value||dateForMonth(selectedMonth);if(!$('planStartDate').value)$('planStartDate').value=fallback;if(!$('planEndDate').value)$('planEndDate').value=fallback;renderPlanRangePreview();}
+}
 function renderPlanEntry() {
   const month=($('planDate').value||dateForMonth(selectedMonth)).slice(0,7),cats=budgetRowsForEntry(month),selected=$('planCategory').value;
   const selectedInBudget=cats.some(c=>categoryKey(c.name)===categoryKey(selected));
@@ -675,12 +700,15 @@ function renderPlanEntry() {
   document.querySelectorAll('[data-plan-method]').forEach(b=>{const active=b.dataset.planMethod===$('planMethod').value;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});
   document.querySelectorAll('[data-plan-repeat]').forEach(b=>{const active=b.dataset.planRepeat===$('planRepeat').value;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});
   $('planUntilWrap').hidden=$('planRepeat').value==='once';
+  if($('planRangeFrequency')){$('planWeekdayChoices').hidden=$('planRangeFrequency').value!=='custom';if(!$('planRangeFields').hidden)renderPlanRangePreview();}
 }
 function openPlan(plan=null) {
   $('planForm').reset();$('planId').value=plan?.id||'';$('planDialogTitle').textContent=plan?'แก้ไขแผนรายจ่าย':'เพิ่มแผนรายจ่าย';
   $('planName').value=plan?.name||'';$('planAmount').value=plan?.amount??'';$('planDate').value=plan?.date||dateForMonth(selectedMonth);
   fillCategorySelect('planCategory',plan?.category||plan?.name||'',($('planDate').value||selectedMonth+'-01').slice(0,7));$('planMethod').value=plan?.method||'cash';$('planRepeat').value=plan?.repeat||'once';
-  $('planUntil').value=plan?.until||'';$('planNote').value=plan?.note||'';$('planMore').open=!!plan?.until||!!plan?.note;renderPlanEntry();openDialog('planDialog');
+  $('planUntil').value=plan?.until||'';$('planNote').value=plan?.note||'';$('planMore').open=!!plan?.until||!!plan?.note;
+  $('planStartDate').value=plan?.date||dateForMonth(selectedMonth);$('planEndDate').value=plan?.date||dateForMonth(selectedMonth);$('planRangeFrequency').value='daily';($('planWeekdayChoices').querySelectorAll?.('input')||[]).forEach(x=>x.checked=x.value==='1');
+  setPlanMode('single');renderPlanEntry();openDialog('planDialog');
 }
 function openAsset(asset=null) {
   $('assetForm').reset();$('assetId').value=asset?.id||'';$('assetDialogTitle').textContent=asset?'แก้ไขข้อมูล':'เพิ่มสินทรัพย์ / หนี้สิน';
@@ -901,17 +929,29 @@ function bindEvents() {
   $('removeMonthCategoryBtn').addEventListener('click',()=>{if(!confirm('นำหมวดนี้ออกจากเดือนที่เลือกหรือไม่? Template ของเดือนใหม่จะยังคงอยู่'))return;const previousState=JSON.stringify(state);const result=removeMonthCategory($('categoryId').value,selectedMonth);if(!result.ok){notify(result.message);return;}if(saveState()){closeDialog('categoryDialog');switchPage('budgetPage');renderAll();notify(`นำ “${result.name}” ออกจากเดือนนี้แล้ว (Template เดือนใหม่ยังอยู่)`);}else{state=JSON.parse(previousState);renderAll();notify('บันทึกไม่สำเร็จ ระบบคืนข้อมูลเดิมแล้ว');}});
   $('detailAddExpenseBtn').addEventListener('click',()=>{const cat=getMonthBudget().find(x=>x.id===activeCategoryId);openTransaction(null,null);if(cat){$('txCategory').value=cat.name;}});
   $('addPlanBtn').addEventListener('click',()=>openPlan());
+  document.querySelectorAll('[data-plan-mode]').forEach(b=>b.addEventListener('click',()=>setPlanMode(b.dataset.planMode)));
+  ['planStartDate','planEndDate','planAmount'].forEach(id=>$(id).addEventListener('input',()=>{if(id==='planStartDate'&&validDate($('planStartDate').value)){$('planDate').value=$('planStartDate').value;const keep=$('planCategory').value;fillCategorySelect('planCategory',keep,$('planStartDate').value.slice(0,7));renderPlanEntry();}renderPlanRangePreview();}));
+  $('planRangeFrequency').addEventListener('change',()=>{ $('planWeekdayChoices').hidden=$('planRangeFrequency').value!=='custom';renderPlanRangePreview(); });
+  $('planWeekdayChoices').addEventListener('change',renderPlanRangePreview);
   $('planDate').addEventListener('change',()=>{const month=$('planDate').value.slice(0,7);if(month){const selected=$('planCategory').value;budgetRowsForEntry(month);fillCategorySelect('planCategory',selected,month);renderPlanEntry();}});
   $('planCategoryChoices').addEventListener('click',e=>{const b=e.target.closest('[data-plan-category]');if(b){$('planCategory').value=b.dataset.planCategory;renderPlanEntry();}});
   document.querySelectorAll('[data-plan-method]').forEach(b=>b.addEventListener('click',()=>{$('planMethod').value=b.dataset.planMethod;renderPlanEntry();}));
   document.querySelectorAll('[data-plan-repeat]').forEach(b=>b.addEventListener('click',()=>{$('planRepeat').value=b.dataset.planRepeat;renderPlanEntry();if(b.dataset.planRepeat!=='once')$('planMore').open=true;}));
   $('planForm').addEventListener('submit',e=>{
     e.preventDefault();const id=$('planId').value,name=$('planName').value.trim(),category=$('planCategory').value,amount=Number($('planAmount').value),date=$('planDate').value;
-    const method=$('planMethod').value,repeat=$('planRepeat').value,until=$('planUntil').value;
-    if(!name||!category||!Number.isFinite(amount)||amount<=0||!validDate(date)||!['cash','bank','card'].includes(method)||!['once','monthly','yearly'].includes(repeat)||(until&&(!validDate(until)||until<date))){notify('กรุณาตรวจสอบชื่อ จำนวนเงิน วันที่ ช่องทาง และช่วงเวลาของแผน');return;}
+    const method=$('planMethod').value,repeat=$('planRepeat').value,until=$('planUntil').value,rangeMode=!$('planRangeFields').hidden;
+    const range=rangeMode?planRangeDates():{dates:[date],error:''};
+    if(!name||!category||!Number.isFinite(amount)||amount<=0||(!rangeMode&&!validDate(date))||range.error||!['cash','bank','card'].includes(method)||(!rangeMode&&!['once','monthly','yearly'].includes(repeat))||(until&&(!validDate(until)||until<date))){notify(range.error||'กรุณาตรวจสอบชื่อ จำนวนเงิน วันที่ ช่องทาง และช่วงเวลาของแผน');return;}
+    if(id&&rangeMode){notify('การแก้ไขรายการเดิมยังเป็นแบบรายรายการ กรุณาเปิดแผนใหม่เพื่อสร้างชุดหลายวัน');return;}
     const previousState=JSON.stringify(state);
-    const plan={id:id||uid(),name,category,amount,date,method,repeat,until,note:$('planNote').value.trim(),status:'active'};
-    if(id){const idx=state.plannedExpenses.findIndex(p=>p.id===id);if(idx>=0)state.plannedExpenses[idx]=plan;else state.plannedExpenses.push(plan);}else state.plannedExpenses.push(plan);
+    const common={name,category,amount,method,note:$('planNote').value.trim(),status:'active'};
+    if(rangeMode){
+      const planGroupId=uid();
+      for(const occurrenceDate of range.dates)state.plannedExpenses.push({...common,id:uid(),date:occurrenceDate,repeat:'once',until:'',planGroupId,planGroupStart:$('planStartDate').value,planGroupEnd:$('planEndDate').value,planGroupFrequency:$('planRangeFrequency').value});
+    }else{
+      const plan={...common,id:id||uid(),date,repeat,until};
+      if(id){const idx=state.plannedExpenses.findIndex(p=>p.id===id);if(idx>=0)state.plannedExpenses[idx]=plan;else state.plannedExpenses.push(plan);}else state.plannedExpenses.push(plan);
+    }
     const unbudgetedClosedPlan=hasUnbudgetedClosedCashPlan(plan.id);
     if(unbudgetedClosedPlan){state=JSON.parse(previousState);notify('บันทึกไม่ได้: แผน Cash/Bank ที่อยู่ในเดือนปิดแล้วต้องเลือกหมวดที่มีงบในเดือนนั้น');return;}
     const adjusted=syncClosedMonths(Object.keys(state.monthlyClosings));
@@ -922,7 +962,7 @@ function bindEvents() {
     const record=e.target.closest('[data-record-plan]'),edit=e.target.closest('[data-edit-plan]'),cancel=e.target.closest('[data-cancel-plan]');
     if(record){const p=state.plannedExpenses.find(x=>x.id===record.dataset.recordPlan);if(p){const month=record.dataset.occMonth;const day=Math.min(Number(p.date.slice(-2)),monthEnd(month));openTransaction(null,{...p,date:p.repeat==='once'?p.date:`${month}-${String(day).padStart(2,'0')}`,month,category:p.category||p.name});}}
     if(edit){const p=state.plannedExpenses.find(x=>x.id===edit.dataset.editPlan);if(p)openPlan(p);}
-    if(cancel){const p=state.plannedExpenses.find(x=>x.id===cancel.dataset.cancelPlan);const prompt=p&&p.repeat&&p.repeat!=='once'?'หยุดแผนนี้และงวดที่เกิดขึ้นในอนาคตทั้งหมดหรือไม่?':'ยกเลิกแผนรายจ่ายนี้หรือไม่?';if(p&&confirm(prompt)){const previousState=JSON.stringify(state);p.status='cancelled';const adjusted=syncClosedMonths(Object.keys(state.monthlyClosings));if(saveState()){renderAll();notify(adjusted?'ยกเลิกแผนและปรับ Savings ของเดือนที่ปิดแล้ว':'ยกเลิกแผนแล้ว');}else{state=JSON.parse(previousState);renderAll();}}}
+    if(cancel){const p=state.plannedExpenses.find(x=>x.id===cancel.dataset.cancelPlan);const group=p?.planGroupId?state.plannedExpenses.filter(x=>x.planGroupId===p.planGroupId&&x.status!=='cancelled'):[p];const prompt=p?.planGroupId?`ยกเลิก Planned ที่ยังค้างอยู่ทั้งหมดในชุดนี้ (${group.length} รายการ) หรือไม่?`:p&&p.repeat&&p.repeat!=='once'?'หยุดแผนนี้และงวดที่เกิดขึ้นในอนาคตทั้งหมดหรือไม่?':'ยกเลิกแผนรายจ่ายนี้หรือไม่?';if(p&&confirm(prompt)){const previousState=JSON.stringify(state);group.filter(Boolean).forEach(x=>x.status='cancelled');const adjusted=syncClosedMonths(Object.keys(state.monthlyClosings));if(saveState()){renderAll();notify(adjusted?'ยกเลิกแผนและปรับ Savings ของเดือนที่ปิดแล้ว':'ยกเลิกแผนแล้ว');}else{state=JSON.parse(previousState);renderAll();}}}
   });
   $('addAssetBtn').addEventListener('click',()=>openAsset());
   $('assetForm').addEventListener('submit',e=>{
