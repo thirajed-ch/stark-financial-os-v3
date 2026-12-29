@@ -7,14 +7,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./stark.css?v=3.1.8">
-  <title>STARK Financial OS 3.1.8</title>
+  <link rel="stylesheet" href="./stark.css?v=3.2.0">
+  <title>STARK Financial OS 3.2.0</title>
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="#home" data-go="homePage" aria-label="STARK หน้าหลัก">
       <span class="brand-mark">S</span>
-      <span class="brand-copy"><b>STARK</b><small>FINANCIAL OS 3.1.8</small></span>
+      <span class="brand-copy"><b>STARK</b><small>FINANCIAL OS 3.2.0</small></span>
     </a>
     <div class="top-actions">
       <button class="icon-btn" id="themeBtn" type="button" aria-label="เปลี่ยนธีม"><span id="themeIcon">◐</span></button>
@@ -27,25 +27,33 @@
     <section class="page active" id="homePage">
       <div class="page-head">
         <div><p class="eyebrow">MONTHLY OVERVIEW</p><h1>ภาพรวมการเงิน</h1><p class="page-subtitle">ทุกอย่างสำคัญในหน้าเดียว</p></div>
-        <input id="monthPick" class="month-input" type="month" aria-label="เลือกเดือน">
+        <label class="month-picker-control"><span id="homeMonthLabel">เดือนนี้</span><b>⌄</b><input id="monthPick" class="month-input" type="month" aria-label="เลือกเดือน"></label>
       </div>
 
-      <section class="hero-card">
-        <div class="hero-top"><span class="eyebrow light">งบประมาณเดือนนี้</span><span class="hero-chip" id="homeMonthChip">THIS MONTH</span></div>
-        <div class="hero-number" id="homeBudgetTotal">฿0</div>
-        <div class="hero-progress"><i id="homeBudgetBar"></i></div>
-        <div class="hero-bottom">
-          <div><small>ใช้จริง</small><b id="homeActual">฿0</b></div>
-          <div class="align-right"><small>งบคงเหลือ</small><b id="homeRemaining">฿0</b></div>
+      <section class="panel actual-cashflow" aria-label="สรุปการเงินจริง">
+        <div class="section-head"><div><p class="eyebrow">ACTUAL INCOME &amp; EXPENSES</p><h2>สรุปรายรับ–รายจ่ายจริง</h2><p>เฉพาะรายการที่เกิดขึ้นจริง · รายจ่ายรวมการใช้บัตรเครดิต แต่ไม่รวมการชำระบัตรซ้ำ</p></div></div>
+        <div class="cashflow-metrics">
+          <article><small>รายรับจริง</small><b id="homeIncome">฿0</b><span id="homeIncomeDetail">ประจำ ฿0 · พิเศษ ฿0</span></article>
+          <article><small>รายจ่ายจริง</small><b id="homeExpense">฿0</b><span>ไม่รวมการชำระบัตรซ้ำ</span></article>
+          <article class="cashflow-net"><small>ส่วนต่างรายรับกับรายจ่าย</small><b id="homeNetCashflow">฿0</b><span id="homeNetLabel">รายรับมากกว่ารายจ่าย</span><em class="metric-disclaimer">ไม่ใช่ยอดเงินคงเหลือในบัญชี</em></article>
+        </div>
+        <div class="actual-breakdown-wrap">
+          <div class="actual-breakdown-head"><b>รายจ่ายจริงแยกตามหมวด</b><small>เรียงจากยอดสูงสุด</small></div>
+          <div id="homeActualBreakdown" class="actual-breakdown-list"></div>
         </div>
       </section>
 
-      <div class="metric-grid">
-        <article class="metric"><span class="metric-label">💵 รายรับประจำ</span><b id="homeIncome">฿0</b></article>
-        <article class="metric"><span class="metric-label">✨ รายรับพิเศษ</span><b id="homeSpecialIncome">฿0</b></article>
-        <article class="metric"><span class="metric-label">🧾 รายจ่ายจริง</span><b id="homeExpense">฿0</b></article>
-        <article class="metric"><span class="metric-label">🗓️ Planned</span><b id="homePlanned">฿0</b></article>
-      </div>
+      <section class="hero-card allocation-hero">
+        <div class="hero-top"><span class="eyebrow light">งบจัดสรรเดือนนี้</span><span class="hero-chip" id="homeMonthChip">THIS MONTH</span></div>
+        <div class="hero-number" id="homeBudgetTotal">฿0</div>
+        <div class="allocation-channels"><span>💵 Cash / Bank <b id="homeBudgetCash">฿0</b></span><span>💳 Credit Card <b id="homeBudgetCard">฿0</b></span></div>
+        <div class="hero-progress"><i id="homeBudgetBar"></i></div>
+        <div class="hero-bottom">
+          <div><small>ใช้จริงตามงบ</small><b id="homeActual">฿0</b></div>
+          <div class="align-right"><small>งบคงเหลือในซอง</small><b id="homeRemaining">฿0</b></div>
+        </div>
+        <p class="allocation-caption">งบจัดสรรคือเงินที่แบ่งไว้ตามหมวด ไม่ใช่ยอดเงินสดในบัญชี</p>
+      </section>
 
       <section class="panel forecast-outlook" aria-label="คาดการณ์งบประมาณหลังใช้ตามแผน">
         <div class="section-head"><div><h2>🔮 ถ้าใช้เงินตามแผน จะเหลือเท่าไหร่?</h2><p>หักรายจ่ายจริงและ Planned แล้ว</p></div></div>
@@ -63,7 +71,9 @@
       </section>
 
       <section class="panel forecast-card">
-        <div class="section-head"><div><h2>📅 รายจ่ายที่กำลังจะมาถึง</h2><p>รายการที่วางแผนไว้ แต่ยังไม่เกิดขึ้นจริง</p></div><button class="text-btn" data-go="budgetPage">ดูแผน →</button></div>
+        <div class="section-head"><div><h2>🗓️ แผนการใช้จ่าย</h2><p>เงินที่วางแผนไว้ในแต่ละหมวด แต่ยังไม่เกิดขึ้นจริง</p></div><button class="text-btn" data-go="budgetPage">ดูทั้งหมด →</button></div>
+        <div id="homePlannedByCategory" class="planned-category-list"></div>
+        <div class="upcoming-divider"><b>รายการที่กำลังจะถึง</b><small id="homePlannedCount">0 รายการ</small></div>
         <div id="homeUpcoming" class="simple-list"></div>
       </section>
 
@@ -92,11 +102,11 @@
     <!-- BUDGET INTELLIGENCE -->
     <section class="page" id="budgetPage">
       <div class="page-head">
-        <div><p class="eyebrow">BUDGET INTELLIGENCE</p><h1>งบประมาณของฉัน</h1><p class="page-subtitle">แต่ละหมวดมีงบของตัวเอง</p></div>
-        <input id="budgetMonth" class="month-input" type="month" aria-label="เลือกเดือนของงบ">
+        <div><p class="eyebrow">BUDGET INTELLIGENCE</p><h1>งบจัดสรรของฉัน</h1><p class="page-subtitle">แบ่งวงเงินไว้ตามหมวดและช่องทาง</p></div>
+        <label class="month-picker-control"><span id="budgetMonthLabel">เดือนนี้</span><b>⌄</b><input id="budgetMonth" class="month-input" type="month" aria-label="เลือกเดือนของงบ"></label>
       </div>
       <section class="budget-summary">
-        <div class="summary-main"><span>งบจัดสรรทั้งหมด</span><b id="budgetTotal">฿0</b></div>
+        <div class="summary-main"><span>งบจัดสรรรวม</span><b id="budgetTotal">฿0</b><small class="allocation-caption">วงเงินที่กำหนดไว้ ไม่ใช่ยอดเงินในบัญชี</small></div>
         <div class="channel-total-row">
           <div><small>💵 Cash / Bank</small><b id="budgetCashTotal">฿0</b></div>
           <div><small>💳 Credit Card</small><b id="budgetCardTotal">฿0</b></div>
@@ -104,7 +114,7 @@
         <div class="summary-grid">
           <div><small>ใช้จริง</small><b id="budgetActual">฿0</b></div>
           <div><small>คงเหลือ</small><b id="budgetRemaining">฿0</b></div>
-          <div><small>แผนที่รอจ่าย</small><b id="budgetPlanned">฿0</b></div>
+          <div><small>วางแผนแล้ว</small><b id="budgetPlanned">฿0</b></div>
         </div>
       </section>
       <section class="panel forecast-outlook budget-forecast-outlook" aria-label="คาดการณ์งบประมาณหลังใช้ตามแผน">
@@ -121,7 +131,7 @@
       </div>
       <div id="budgetAlert" class="alert-box" hidden></div>
       <section class="section-block">
-        <div class="section-head"><div><h2>หมวดงบประมาณ</h2><p>ยอดคงเหลือคำนวณจากรายจ่ายจริงเท่านั้น</p></div><span class="count-pill" id="categoryCount">0 หมวด</span></div>
+        <div class="section-head"><div><h2>งบที่แบ่งไว้แต่ละหมวด</h2><p>ดูยอดใช้จริงและวงเงินแยก Cash/Bank กับบัตร</p></div><span class="count-pill" id="categoryCount">0 หมวด</span></div>
         <div id="budgetCategories" class="category-list"></div>
       </section>
       <section class="panel planned-panel">
@@ -166,7 +176,8 @@
         <div class="metric"><small>Forecast รวม</small><b id="detailForecast">฿0</b></div>
       </div>
       <div class="detail-actions"><button class="soft-btn" id="editMonthBudgetBtn">แก้ไขหมวด / วงเงิน</button><button class="primary-btn" id="detailAddExpenseBtn">＋ เพิ่มรายจ่าย</button></div>
-      <section class="section-block"><div class="section-head"><div><h2>รายการในหมวดนี้</h2><p>แสดงธุรกรรมจริงของเดือนที่เลือก</p></div></div><div id="detailTransactions" class="simple-list"></div></section>
+      <section class="section-block"><div class="section-head"><div><h2>รายการที่วางแผนไว้</h2><p>สิ่งที่ตั้งใจจะจ่ายจากงบหมวดนี้</p></div></div><div id="detailPlannedItems" class="simple-list"></div></section>
+      <section class="section-block"><div class="section-head"><div><h2>รายการที่จ่ายจริง</h2><p>ธุรกรรมที่เกิดขึ้นแล้วในเดือนที่เลือก</p></div></div><div id="detailTransactions" class="simple-list"></div></section>
     </section>
 
     <!-- WEALTH -->
@@ -204,17 +215,45 @@
     <button class="tab" data-page="wealthPage"><span>◒</span><small>Wealth</small></button>
   </nav>
 
-  <!-- TRANSACTION DIALOG -->
-  <dialog id="txDialog" class="sheet"><form id="txForm">
-    <div class="sheet-head"><div><p class="eyebrow">TRANSACTION</p><h2 id="txDialogTitle">เพิ่มรายการ</h2></div><button type="button" class="icon-btn" data-close="txDialog" aria-label="ปิด">✕</button></div>
+  <!-- QUICK TRANSACTION DIALOG -->
+  <dialog id="txDialog" class="sheet quick-sheet"><form id="txForm">
+    <div class="sheet-head"><div><p class="eyebrow">QUICK ENTRY</p><h2 id="txDialogTitle">เพิ่มรายการ</h2></div><button type="button" class="icon-btn" data-close="txDialog" aria-label="ปิด">✕</button></div>
     <input type="hidden" id="txId">
-    <label>ประเภทรายการ<select id="txType"><option value="expense">รายจ่าย</option><option value="income">รายรับ</option><option value="payment">ชำระบัตรเครดิต</option><option value="saving">ออม / ลงทุน</option><option value="transfer">โอนเงิน</option></select></label>
-    <label>จำนวนเงิน (บาท)<input id="txAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00" required></label>
-    <div class="two-fields"><label>วันที่<input id="txDate" type="date" required></label><label>หมวดงบ<select id="txCategory"></select></label></div>
-    <label id="txMethodWrap">ช่องทางชำระ<select id="txMethod"><option value="cash">💵 เงินสด</option><option value="bank">🏦 บัญชีธนาคาร</option><option value="card">💳 บัตรเครดิต</option></select></label>
-    <label id="incomeClassWrap" hidden>ประเภทรายรับ<select id="incomeClass"><option value="regular">รายรับประจำ</option><option value="special">รายรับพิเศษ (แยกจาก Budget)</option></select></label>
-    <label>รายละเอียด<input id="txNote" placeholder="เช่น อาหารกลางวัน / เงินเดือน"></label>
-    <button class="primary-btn full submit-btn" type="submit">บันทึกรายการ</button>
+    <select id="txType" class="sr-only" aria-label="ประเภทรายการ"><option value="expense">รายจ่าย</option><option value="income">รายรับ</option><option value="payment">ชำระบัตรเครดิต</option><option value="saving">ออม / ลงทุน</option><option value="transfer">โอนเงิน</option></select>
+    <div class="quick-type-primary" role="group" aria-label="เลือกรายการ">
+      <button type="button" class="quick-type active" data-quick-type="expense">− รายจ่าย</button>
+      <button type="button" class="quick-type" data-quick-type="income">＋ รายรับ</button>
+    </div>
+    <div id="quickRecentWrap" class="quick-recent-wrap"><div class="quick-label-row"><label>ใช้รายการเดิม</label><small>แตะเพื่อเติมข้อมูลให้อัตโนมัติ</small></div><div id="quickRecent" class="quick-recent-list"></div></div>
+    <label class="quick-amount-label" for="txAmount">จำนวนเงิน (บาท)
+      <input id="txAmount" type="number" min="0.01" step="0.01" inputmode="decimal" enterkeyhint="done" placeholder="0.00" required>
+    </label>
+    <section id="quickExpenseFields" class="quick-expense-fields">
+      <div class="quick-label-row"><label>หมวดค่าใช้จ่าย</label><small>เลือกหมวดที่ต้องการตัดงบ</small></div>
+      <label class="sr-only">หมวดงบ<select id="txCategory" required></select></label>
+      <div id="quickCategoryChoices" class="quick-category-list"></div>
+      <button type="button" id="quickCategoryAllToggle" class="quick-more-link">ดูทุกหมวด ▾</button>
+      <div id="quickCategoryAll" class="quick-category-all" hidden></div>
+      <div class="quick-label-row method-label-row"><label>จ่ายผ่านช่องทางไหน?</label></div>
+      <label class="sr-only">ช่องทางชำระ<select id="txMethod"><option value="cash">💵 เงินสด</option><option value="bank">🏦 บัญชีธนาคาร</option><option value="card">💳 บัตรเครดิต</option></select></label>
+      <div class="quick-method-list" role="group" aria-label="ช่องทางชำระ">
+        <button type="button" class="quick-method active" data-quick-method="cash">💵 เงินสด</button>
+        <button type="button" class="quick-method" data-quick-method="bank">🏦 ธนาคาร</button>
+        <button type="button" class="quick-method" data-quick-method="card">💳 บัตรเครดิต</button>
+      </div>
+    </section>
+    <label id="incomeClassWrap" hidden>ประเภทรายรับ<select id="incomeClass"><option value="regular">รายรับประจำ</option><option value="special">รายรับพิเศษ (ไม่เพิ่มงบจัดสรร)</option></select></label>
+    <details id="quickMore" class="quick-more">
+      <summary>รายละเอียดเพิ่มเติม <span>วันที่ · หมายเหตุ · ประเภทรายการอื่น</span></summary>
+      <div class="quick-more-content">
+        <label>วันที่<input id="txDate" type="date" required></label>
+        <label>หมายเหตุ (ไม่บังคับ)<input id="txNote" placeholder="เช่น อาหารกลางวัน / เงินเดือน"></label>
+        <label>ประเภทรายการอื่น<select id="txOtherType"><option value="" selected>เลือกเมื่อใช้รายการอื่น</option><option value="payment">ชำระบัตรเครดิต</option><option value="saving">ออม / ลงทุน</option><option value="transfer">โอนเงิน</option></select></label>
+        <p class="form-hint">เลือก “รายจ่าย” หรือ “รายรับ” ด้านบนสำหรับรายการทั่วไป หากเป็นการชำระบัตร ออม/ลงทุน หรือโอนเงิน ให้เลือกจากตรงนี้</p>
+      </div>
+    </details>
+    <button class="primary-btn full submit-btn" type="submit" id="quickSaveBtn">บันทึกรายการ</button>
+    <button class="soft-btn full quick-save-another" type="submit" data-save-another="true">บันทึก + เพิ่มรายการต่อ</button>
   </form></dialog>
 
   <!-- CATEGORY / TEMPLATE DIALOG -->
@@ -243,17 +282,37 @@
     <button class="primary-btn full" id="addTemplateCategoryBtn">＋ เพิ่มหมวดใน Template</button>
   </div></dialog>
 
-  <!-- PLANNED EXPENSE DIALOG -->
-  <dialog id="planDialog" class="sheet"><form id="planForm">
-    <div class="sheet-head"><div><p class="eyebrow">PLANNED EXPENSE</p><h2 id="planDialogTitle">เพิ่มแผนรายจ่าย</h2></div><button type="button" class="icon-btn" data-close="planDialog">✕</button></div>
+  <!-- QUICK PLANNED EXPENSE DIALOG -->
+  <dialog id="planDialog" class="sheet quick-sheet"><form id="planForm">
+    <div class="sheet-head"><div><p class="eyebrow">QUICK PLANNING</p><h2 id="planDialogTitle">เพิ่มแผนรายจ่าย</h2></div><button type="button" class="icon-btn" data-close="planDialog">✕</button></div>
     <input type="hidden" id="planId">
-    <label>ชื่อรายการ<input id="planName" required placeholder="เช่น ค่าไฟ / ประกัน / ทริปท่องเที่ยว"></label>
-    <label>หมวดงบ<select id="planCategory" required></select></label>
-    <label>จำนวนเงิน (บาท)<input id="planAmount" type="number" min="0.01" step="0.01" inputmode="decimal" required></label>
-    <div class="two-fields"><label>วันที่คาดว่าจะจ่าย<input id="planDate" type="date" required></label><label>ช่องทางชำระ<select id="planMethod"><option value="cash">เงินสด</option><option value="bank">บัญชีธนาคาร</option><option value="card">บัตรเครดิต</option></select></label></div>
-    <label>ความถี่<select id="planRepeat"><option value="once">ครั้งเดียว</option><option value="monthly">ทุกเดือน</option><option value="yearly">ทุกปี</option></select></label>
-    <label id="planUntilWrap">สิ้นสุดการเกิดซ้ำ (ไม่บังคับ)<input id="planUntil" type="date"></label>
-    <label>หมายเหตุ (ไม่บังคับ)<input id="planNote" placeholder="รายละเอียดเพิ่มเติม"></label>
+    <label>จะวางแผนจ่ายอะไร?<input id="planName" required placeholder="เช่น ค่าอินเทอร์เน็ต / ทริป / ประกัน"></label>
+    <label class="quick-amount-label" for="planAmount">จำนวนเงินที่คาดว่าจะจ่าย (บาท)<input id="planAmount" type="number" min="0.01" step="0.01" inputmode="decimal" enterkeyhint="done" placeholder="0.00" required></label>
+    <label class="sr-only">หมวดงบ<select id="planCategory" required></select></label>
+    <div class="quick-label-row"><label>จัดสรรไว้ในหมวดไหน?</label><small>ใช้หมวดเดิมของงบประมาณ</small></div>
+    <div id="planCategoryChoices" class="quick-category-list"></div>
+    <div class="quick-label-row method-label-row"><label>คาดว่าจะจ่ายผ่านช่องทางไหน?</label></div>
+    <label class="sr-only">ช่องทางชำระ<select id="planMethod"><option value="cash">เงินสด</option><option value="bank">บัญชีธนาคาร</option><option value="card">บัตรเครดิต</option></select></label>
+    <div class="quick-method-list" role="group" aria-label="ช่องทางที่วางแผนจะใช้">
+      <button type="button" class="quick-method" data-plan-method="cash">💵 เงินสด</button>
+      <button type="button" class="quick-method" data-plan-method="bank">🏦 ธนาคาร</button>
+      <button type="button" class="quick-method" data-plan-method="card">💳 บัตรเครดิต</button>
+    </div>
+    <label>วันที่คาดว่าจะจ่าย<input id="planDate" type="date" required></label>
+    <input type="hidden" id="planRepeat" value="once">
+    <div class="quick-label-row"><label>ความถี่</label><small>ค่าเริ่มต้น: ครั้งเดียว</small></div>
+    <div class="plan-repeat-list" role="group" aria-label="ความถี่ของแผน">
+      <button type="button" class="quick-method active" data-plan-repeat="once">ครั้งเดียว</button>
+      <button type="button" class="quick-method" data-plan-repeat="monthly">ทุกเดือน</button>
+      <button type="button" class="quick-method" data-plan-repeat="yearly">ทุกปี</button>
+    </div>
+    <details id="planMore" class="quick-more">
+      <summary>ตัวเลือกเพิ่มเติม <span>วันสิ้นสุด · หมายเหตุ</span></summary>
+      <div class="quick-more-content">
+        <label id="planUntilWrap" hidden>สิ้นสุดการเกิดซ้ำ (ไม่บังคับ)<input id="planUntil" type="date"></label>
+        <label>หมายเหตุ (ไม่บังคับ)<input id="planNote" placeholder="รายละเอียดเพิ่มเติม"></label>
+      </div>
+    </details>
     <button class="primary-btn full submit-btn" type="submit">บันทึกแผนรายจ่าย</button>
   </form></dialog>
 
@@ -280,6 +339,6 @@
   </div></dialog>
 
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="./app.js?v=3.1.8" defer></script>
+  <script src="./app.js?v=3.2.0" defer></script>
 </body>
 </html>

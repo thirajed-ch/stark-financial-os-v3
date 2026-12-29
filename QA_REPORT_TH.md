@@ -1,3 +1,56 @@
+# STARK 3.2.0 — Smart Finance Experience QA Report
+
+วันที่ตรวจสอบ: 29 ธันวาคม 2026
+
+## สรุปผลตรวจสอบ
+
+| รายการ | ผล |
+|---|---|
+| JavaScript Syntax (`node --check app.js`) | PASS |
+| Logic Regression (`node --test tests/*.test.js`) | PASS — 2 suites, 0 failures |
+| DOM/UI smoke test | PASS — ตรวจ ID ไม่ซ้ำและองค์ประกอบใหม่ครบ |
+| Version / cache-busting references | PASS — HTML, CSS, JS และ Manifest เป็น 3.2.0 |
+| Quick Entry static contract | PASS — type, amount, category, method, recent-use และ save-another |
+| Actual income / expense summary regression | PASS — รายรับประจำ/พิเศษ, expense grouping, ไม่รวม VOID / payment ซ้ำ และระบุว่าส่วนต่างไม่ใช่ยอดเงินในบัญชี |
+| Quick Planned static / behavior checks | PASS — default month, one-time schedule, category chips และ conditional end date |
+| Storage Key / Schema | คงเดิม — `stark_financial_os_v3_core` / Schema 5 |
+| iPhone CSS | PASS — safe-area, touch targets, 16px fields, responsive sheet |
+| Browser visual screenshot | NOT RUN — ยังไม่มีการยืนยันภาพจาก Chromium runtime |
+| iPhone Safari จริง | NOT RUN — ต้องตรวจบนอุปกรณ์จริง |
+
+## การปรับปรุง 3.2.0
+
+1. Dashboard แยกสรุปรายรับ–รายจ่ายจริง (รายรับจริง, รายจ่ายจริง, ส่วนต่างรายรับ–รายจ่าย, รายจ่ายตามหมวด) ออกจากงบจัดสรรและ Planned
+2. คำว่า “งบจัดสรร” ใช้สำหรับวงเงินที่แบ่งตามหมวด/ช่องทาง ไม่สื่อว่าเป็นเงินสดที่มีอยู่
+3. แสดง Cash/Bank และ Credit Card แยกจากกันทั้งงบจัดสรรและ Forecast
+4. แผนการใช้จ่ายแสดงยอด Planned รวมตามหมวด พร้อมรายละเอียดรายการในหน้า Budget Detail
+5. ฟอร์ม Planned แบบย่อ: เลือกหมวด/ช่องทาง/ความถี่แบบปุ่ม; ค่าเริ่มต้นเป็นครั้งเดียวและวันในเดือนที่เลือก; วันสิ้นสุดและหมายเหตุอยู่ในรายละเอียดเพิ่มเติม
+6. ฟอร์ม Quick Add จัดลำดับให้จำนวนเงินเป็นช่องหลัก; รายละเอียดเพิ่มเติม เช่น วันที่และหมายเหตุไม่บังคับเปิดทุกครั้ง
+7. ใช้รายการจ่ายล่าสุดเพื่อเติมข้อมูลซ้ำ และตั้งค่าหมวด/ช่องทางเริ่มต้นจากธุรกรรมล่าสุดที่ยังมีหมวดในเดือนเป้าหมาย
+8. เพิ่ม “บันทึก + เพิ่มรายการต่อ” สำหรับกรอกหลายรายการต่อเนื่อง
+9. การเปลี่ยนวันที่ในฟอร์มไม่เปลี่ยนเดือนหลักทันที; เปลี่ยนเมื่อบันทึกสำเร็จ
+10. หลีกเลี่ยงการสร้าง Budget ย้อนหลังจาก Template ปัจจุบันในเดือนปิดที่ไม่มี Monthly Budget
+11. กรองรายการใช้ซ้ำให้เหลือเฉพาะหมวดที่มีงบในเดือนเป้าหมาย และไม่เปิดรายละเอียดเพิ่มอัตโนมัติสำหรับรายรับ
+12. รักษาหมวด Planned เดิมที่ไม่มีอยู่ในงบไว้เมื่อเปิดแก้ไข พร้อมแจ้งเตือนแทนการเปลี่ยนหมวดเงียบ ๆ
+13. คง Storage Key และ Schema 5 เพื่อรักษาข้อมูลเดิม
+
+## ข้อจำกัด QA
+
+- Logic tests และ DOM smoke tests ผ่าน แต่ไม่ได้แทนการทดสอบภาพและพฤติกรรมจริงบน Safari
+- ยังไม่ได้ตรวจแป้นพิมพ์ iOS, keyboard dismissal, safe-area จริง, VoiceOver หรือ Add to Home Screen
+- ยังไม่ได้ Deploy ไป GitHub Pages
+
+## วิธีทดสอบซ้ำ
+
+```bash
+node --check app.js
+node --check tests/logic.test.js
+node --check tests/smoke.test.js
+node --test tests/*.test.js
+```
+
+---
+
 # STARK 3.1.8 — iPhone UX QA Report
 
 วันที่ตรวจสอบ: 29 ธันวาคม 2026
@@ -125,7 +178,7 @@
 
 ## ขอบเขตและข้อจำกัด
 
-- Savings Ledger เป็นบัญชีติดตามยอดออมภายใน STARK ไม่ใช่คำสั่งโอนเงินจริงผ่านธนาคาร
+- Savings Ledger เป็นบัญชีติดตามยอดออมภายใน STARK ไม่ใช่คำสั่งโอนรายรับ–รายจ่ายจริงผ่านธนาคาร
 - Unbudgeted Cash/Bank ต้องจัดหมวดก่อนปิดเดือน; ระบบไม่เดาว่าควรหักจากซองงบใด
 - Browser visual test แบบ Chromium และ iPhone Safari จริงยังไม่ได้ดำเนินการในสภาพแวดล้อมนี้
 - ยังไม่ได้ Deploy หรือ Commit ไป GitHub Pages
