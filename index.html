@@ -7,14 +7,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./stark.css?v=4.0.0">
-  <title>STARK Financial OS 4.0.0</title>
+  <link rel="stylesheet" href="./stark.css?v=4.1.0">
+  <title>STARK Financial OS 4.1.0</title>
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="#home" data-go="homePage" aria-label="STARK หน้าหลัก">
       <span class="brand-mark">S</span>
-      <span class="brand-copy"><b>STARK</b><small>PERSONAL FINANCIAL OS 4.0</small></span>
+      <span class="brand-copy"><b>STARK</b><small>PERSONAL FINANCIAL OS 4.1.0</small></span>
     </a>
     <div class="top-actions">
       <button class="icon-btn" id="themeBtn" type="button" aria-label="เปลี่ยนธีม"><span id="themeIcon">◐</span></button>
@@ -29,28 +29,52 @@
         <div><p class="eyebrow">MONTHLY OVERVIEW</p><h1>ภาพรวมการเงิน</h1><p class="page-subtitle">ทุกอย่างสำคัญในหน้าเดียว</p></div>
         <label class="month-picker-control"><span id="homeMonthLabel">เดือนนี้</span><b>⌄</b><input id="monthPick" class="month-input" type="month" aria-label="เลือกเดือน"></label>
       </div>
+      <details class="panel dashboard-settings" id="dashboardViewSettings">
+        <summary>⚙ ปรับมุมมอง Dashboard <span>ซ่อน / แสดงข้อมูลได้</span></summary>
+        <div class="dashboard-settings-body">
+          <div class="dashboard-preset-picker" role="group" aria-label="รูปแบบ Dashboard">
+            <button type="button" class="dashboard-preset is-selected" data-dashboard-preset="simple" aria-pressed="true">กระชับ</button>
+            <button type="button" class="dashboard-preset" data-dashboard-preset="full" aria-pressed="false">ข้อมูลครบ</button>
+            <button type="button" class="dashboard-preset" data-dashboard-preset="wealth" aria-pressed="false">เน้นสินทรัพย์</button>
+          </div>
+          <div class="dashboard-layout-actions">
+            <button type="button" class="soft-btn compact" id="dashboardExpandAllBtn">ขยายทั้งหมด</button>
+            <button type="button" class="soft-btn compact" id="dashboardCollapseAllBtn">ย่อทั้งหมด</button>
+            <button type="button" class="text-btn" id="dashboardResetBtn">คืนค่าเริ่มต้น</button>
+          </div>
+          <div class="dashboard-view-options">
+            <label><input type="checkbox" data-dashboard-toggle="networth" checked> Net Worth</label>
+            <label><input type="checkbox" data-dashboard-toggle="cashflow" checked> รายรับ–รายจ่ายจริง</label>
+            <label><input type="checkbox" data-dashboard-toggle="allocation" checked> งบจัดสรร</label>
+            <label><input type="checkbox" data-dashboard-toggle="forecast" checked> Forecast</label>
+            <label><input type="checkbox" data-dashboard-toggle="categories" checked> งบแต่ละหมวด</label>
+            <label><input type="checkbox" data-dashboard-toggle="planned" checked> Planned Expenses</label>
+            <label><input type="checkbox" data-dashboard-toggle="recent" checked> รายการล่าสุด</label>
+            <label><input type="checkbox" data-dashboard-toggle="modules" checked> Financial Modules</label>
+            <label><input type="checkbox" data-dashboard-toggle="trends" checked> แนวโน้มย้อนหลัง</label>
+          </div>
+          <small class="form-hint">เลือกมุมมองสำเร็จรูป หรือเลือกซ่อน / แสดงแต่ละส่วนได้เอง การตั้งค่านี้บันทึกในอุปกรณ์และไม่เปลี่ยนข้อมูลการเงิน</small>
+        </div>
+      </details>
 
-      <section class="networth-banner" aria-label="ภาพรวมสินทรัพย์สุทธิ">
+      <section class="networth-banner" aria-label="ภาพรวมสินทรัพย์สุทธิ" data-dashboard-section="networth">
         <div class="networth-banner-top"><span>NET WORTH · มูลค่าสินทรัพย์สุทธิ</span><button class="text-btn light-link" data-go="wealthPage">ดู Wealth →</button></div>
         <strong id="homeNetWorth">—</strong>
         <div class="networth-mini-grid"><span>สภาพคล่อง <b id="homeLiquidity">—</b></span><span>ลงทุน + ทองคำ <b id="homeMarketAssets">—</b></span></div>
         <small id="homeNetWorthNote">ยังไม่มีข้อมูลสินทรัพย์</small>
       </section>
 
-      <section class="panel actual-cashflow" aria-label="สรุปการเงินจริง">
+      <section class="panel actual-cashflow" aria-label="สรุปการเงินจริง" data-dashboard-section="cashflow">
         <div class="section-head"><div><p class="eyebrow">ACTUAL INCOME &amp; EXPENSES</p><h2>สรุปรายรับ–รายจ่ายจริง</h2><p>เฉพาะรายการที่เกิดขึ้นจริง · รายจ่ายรวมการใช้บัตรเครดิต แต่ไม่รวมการชำระบัตรซ้ำ</p></div></div>
         <div class="cashflow-metrics">
           <article><small>รายรับจริง</small><b id="homeIncome">฿0</b><span id="homeIncomeDetail">ประจำ ฿0 · พิเศษ ฿0</span></article>
           <article><small>รายจ่ายจริง</small><b id="homeExpense">฿0</b><span>ไม่รวมการชำระบัตรซ้ำ</span></article>
           <article class="cashflow-net"><small>ส่วนต่างรายรับกับรายจ่าย</small><b id="homeNetCashflow">฿0</b><span id="homeNetLabel">รายรับมากกว่ารายจ่าย</span><em class="metric-disclaimer">ไม่ใช่ยอดเงินคงเหลือในบัญชี</em></article>
         </div>
-        <div class="actual-breakdown-wrap">
-          <div class="actual-breakdown-head"><b>รายจ่ายจริงแยกตามหมวด</b><small>เรียงจากยอดสูงสุด</small></div>
-          <div id="homeActualBreakdown" class="actual-breakdown-list"></div>
-        </div>
+        <details class="dashboard-disclosure" data-dashboard-collapse="actualBreakdown"><summary>ดูรายจ่ายจริงแยกตามหมวด</summary><div class="actual-breakdown-wrap"><div class="actual-breakdown-head"><b>เรียงจากยอดสูงสุด</b><small>Actual only</small></div><div id="homeActualBreakdown" class="actual-breakdown-list"></div></div></details>
       </section>
 
-      <section class="hero-card allocation-hero">
+      <section class="hero-card allocation-hero" data-dashboard-section="allocation">
         <div class="hero-top"><span class="eyebrow light">งบจัดสรรเดือนนี้</span><span class="hero-chip" id="homeMonthChip">THIS MONTH</span></div>
         <div class="hero-number" id="homeBudgetTotal">฿0</div>
         <div class="allocation-channels"><span>💵 Cash / Bank <b id="homeBudgetCash">฿0</b></span><span>💳 Credit Card <b id="homeBudgetCard">฿0</b></span></div>
@@ -62,42 +86,45 @@
         <p class="allocation-caption">งบจัดสรรคือเงินที่แบ่งไว้ตามหมวด ไม่ใช่ยอดเงินสดในบัญชี</p>
       </section>
 
-      <section class="panel forecast-outlook" aria-label="คาดการณ์งบประมาณหลังใช้ตามแผน">
-        <div class="section-head"><div><h2>🔮 ถ้าใช้เงินตามแผน จะเหลือเท่าไหร่?</h2><p>หักรายจ่ายจริงและ Planned แล้ว</p></div></div>
+      <details class="panel forecast-outlook dashboard-disclosure" data-dashboard-section="forecast" data-dashboard-collapse="forecast">
+        <summary>🔮 คาดการณ์งบหลังหัก Planned</summary><p class="disclosure-subtitle">หักรายจ่ายจริงและ Planned แล้ว</p>
         <div class="forecast-channel-grid">
           <article class="forecast-channel cash"><span class="forecast-channel-label">💵 Cash / Bank</span><small>คาดว่าเหลืองบ</small><b id="homeForecastCash">฿0</b><span class="forecast-over" id="homeForecastCashOver">ไม่มีรายการเกินงบ</span></article>
           <article class="forecast-channel card"><span class="forecast-channel-label">💳 Credit Card</span><small>คาดว่าเหลืองบ</small><b id="homeForecastCard">฿0</b><span class="forecast-over" id="homeForecastCardOver">ไม่มีรายการเกินงบ</span></article>
         </div>
         <p class="forecast-note" id="homeForecastNote">คำนวณแยกตามหมวดและช่องทาง ไม่หักกลบ Cash/Bank กับ Credit Card</p>
-      </section>
+      </details>
 
-      <section class="section-block">
+      <details class="section-block dashboard-disclosure" data-dashboard-section="categories" data-dashboard-collapse="categories">
+        <summary>งบประมาณแต่ละหมวด <span>แตะเพื่อดูรายละเอียด</span></summary>
         <div class="section-head"><div><h2>งบประมาณแต่ละหมวด</h2><p>แตะหมวดเพื่อดูรายละเอียด</p></div><button class="text-btn" data-go="budgetPage">ดูทั้งหมด →</button></div>
         <div id="homeBudgetAlert" class="alert-box" hidden></div>
         <div id="homeBudgetList" class="category-list"></div>
-      </section>
+      </details>
 
-      <section class="panel forecast-card">
-        <div class="section-head"><div><h2>🗓️ แผนการใช้จ่าย</h2><p>เงินที่วางแผนไว้ในแต่ละหมวด แต่ยังไม่เกิดขึ้นจริง</p></div><button class="text-btn" data-go="budgetPage">ดูทั้งหมด →</button></div>
+      <details class="panel forecast-card dashboard-disclosure" data-dashboard-section="planned" data-dashboard-collapse="planned">
+        <summary><span>🗓️ แผนการใช้จ่าย <small>Planned Expenses</small></span><span id="homePlannedCount">0 รายการ</span></summary>
+        <p class="disclosure-subtitle">เงินที่วางแผนไว้ แต่ยังไม่เกิดขึ้นจริง</p>
         <div id="homePlannedByCategory" class="planned-category-list"></div>
-        <div class="upcoming-divider"><b>รายการที่กำลังจะถึง</b><small id="homePlannedCount">0 รายการ</small></div>
+        <div class="upcoming-divider"><b>รายการที่กำลังจะถึง</b></div>
         <div id="homeUpcoming" class="simple-list"></div>
-      </section>
+        <div class="dashboard-card-footer"><button class="text-btn" data-go="budgetPage">ดู Planned ทั้งหมด →</button></div>
+      </details>
 
-      <section class="section-block">
-        <div class="section-head"><div><h2>รายการล่าสุด</h2><p>ธุรกรรมที่บันทึกไว้</p></div><button class="text-btn" data-go="transactionsPage">ดูทั้งหมด →</button></div>
-        <div id="homeRecent" class="simple-list"></div>
-      </section>
-      <section class="section-block financial-modules-section">
-        <div class="section-head"><div><h2>Financial Modules</h2><p>วางแผนสินทรัพย์ เป้าหมาย และอนาคตในระบบเดียว</p></div></div>
-        <div class="financial-module-grid">
+      <details class="section-block dashboard-disclosure" data-dashboard-section="recent" data-dashboard-collapse="recent">
+        <summary><span>รายการล่าสุด</span><span>ธุรกรรมที่บันทึกไว้</span></summary>
+        <div class="dashboard-disclosure-content"><div id="homeRecent" class="simple-list"></div><button class="text-btn" data-go="transactionsPage">ดูทั้งหมด →</button></div>
+      </details>
+      <details class="section-block financial-modules-section dashboard-disclosure" data-dashboard-section="modules" data-dashboard-collapse="modules">
+        <summary><span>Financial Modules</span><span>จัดการการเงินทุกด้าน</span></summary>
+        <div class="dashboard-disclosure-content"><div class="financial-module-grid">
           <button class="financial-module-card" data-go="monthlyPlanPage"><span>🗓️</span><b>Monthly Plan</b><small>เทียบแผนกับเงินจริง</small></button>
           <button class="financial-module-card" data-go="wealthPage"><span>📈</span><b>Wealth & Portfolio</b><small>สินทรัพย์และพอร์ตลงทุน</small></button>
           <button class="financial-module-card" data-go="goalsPage"><span>🎯</span><b>Goals & Funds</b><small>เป้าหมายและเงินสะสม</small></button>
           <button class="financial-module-card" data-go="retirementPage"><span>🔮</span><b>Retirement</b><small>จำลองเงินเกษียณ</small></button>
-        </div>
-      </section>
-      <details class="history-details">
+        </div></div>
+      </details>
+      <details class="history-details dashboard-disclosure" data-dashboard-section="trends" data-dashboard-collapse="trends">
         <summary>ดูแนวโน้มย้อนหลัง 6 เดือน</summary>
         <div id="homeTrend" class="mini-trend"></div>
         <div id="homeExpenseMix" class="simple-list"></div>
@@ -216,7 +243,10 @@
     <!-- MONTHLY PLAN -->
     <section class="page" id="monthlyPlanPage">
       <div class="page-head"><div><p class="eyebrow">MONTHLY FINANCIAL PLAN</p><h1>แผนการเงินรายเดือน</h1><p class="page-subtitle">ข้อมูลต้นแบบจาก JARVIS Workbook · Actual ดึงจาก STARK จริง</p></div><button class="soft-btn compact" data-go="settingsPage">Import / Settings</button></div>
-      <label class="select-month-row">เลือกเดือน <select id="monthlyPlanMonth"></select></label>
+      <div class="monthly-plan-toolbar">
+        <label class="select-month-row">เลือกเดือน <select id="monthlyPlanMonth"></select></label>
+        <div class="monthly-plan-toolbar-actions"><button class="soft-btn compact" id="addMonthlyPlanMonthBtn" type="button">＋ สร้างเดือน</button><button class="soft-btn compact" id="copyMonthlyPlanMonthBtn" type="button">คัดลอกแผน</button></div>
+      </div>
       <div id="monthlyPlanContent" class="monthly-plan-content"><div class="empty">นำเข้า Workbook ในหน้า Settings เพื่อเริ่มต้น</div></div>
     </section>
 
@@ -259,8 +289,9 @@
         <label class="soft-btn full import-label">นำเข้า Backup JSON<input id="importFile" type="file" accept="application/json"></label>
         <small class="muted">การนำเข้า Backup จะแทนที่ข้อมูล STARK ในอุปกรณ์นี้</small>
       </section>
-      <section class="panel settings-panel workbook-import-panel"><p class="eyebrow">JARVIS WORKBOOK 2027</p><h2>นำข้อมูล Excel มาใช้ใน STARK</h2><p>ชุดข้อมูลที่ตรวจสอบแล้ว: สินทรัพย์ 8 รายการ, เป้าหมาย 2 รายการ, แผนรายเดือน 2 เดือน และสมมติฐานเกษียณ</p><p id="workbookImportStatus" class="muted">ยังไม่ได้เชื่อมข้อมูลจาก Workbook</p><button class="primary-btn full" id="openWorkbookImportBtn">ตรวจสอบและนำเข้า Workbook</button></section>
+      <section class="panel settings-panel workbook-import-panel"><p class="eyebrow">JARVIS WORKBOOK 2027</p><h2>นำข้อมูล Excel มาใช้ใน STARK</h2><p>ชุดข้อมูล Workbook ที่ฝังไว้: สินทรัพย์ 8 รายการ, เป้าหมาย 2 รายการ, แผนรายเดือน 2 เดือน และสมมติฐานเกษียณ</p><p class="form-hint">หากต้องการนำเข้าข้อมูลจาก Excel ให้บันทึกชีตแผนเป็น CSV UTF-8 แล้วเลือกไฟล์ด้านล่าง ไฟล์ .xlsx โดยตรงยังไม่รองรับ รูปแบบหัวตาราง: month,incomePlan,name,amount,group</p><p class="form-hint">group ใช้ Fixed expense, Variable expense หรือ Savings / investment · month ใช้รูปแบบ YYYY-MM</p><p class="form-hint"><a href="./monthly_plan_template.csv" download>ดาวน์โหลดไฟล์ตัวอย่าง CSV</a> แล้วแก้ข้อมูลใน Excel ก่อนนำกลับเข้าระบบ</p><label class="soft-btn full import-label">นำเข้าแผนจาก Excel (CSV UTF-8)<input id="monthlyPlanCsvFile" type="file" accept=".csv,text/csv"></label><p id="workbookImportStatus" class="muted">ยังไม่ได้เชื่อมข้อมูลจาก Workbook</p><button class="primary-btn full" id="openWorkbookImportBtn">ตรวจสอบและนำเข้า Workbook</button></section>
       <section class="panel settings-panel"><h2>พื้นที่จัดเก็บ</h2><p id="storageInfo" class="muted"></p></section>
+      <section class="panel settings-panel model-integrity-panel"><div class="section-head"><div><h2>ตรวจสอบโครงสร้างข้อมูล</h2><p>Model Integrity · ตรวจความสัมพันธ์ของข้อมูลหลัก</p></div><span class="count-pill">Schema 5</span></div><p id="modelIntegrityStatus" class="model-integrity-status">กำลังตรวจสอบ...</p><p class="form-hint">ตรวจความสัมพันธ์ของข้อมูล ไม่แก้ยอดจริงให้อัตโนมัติ หากพบคำเตือนให้ตรวจรายการต้นทางก่อนปรับ</p><div id="modelIntegrityCounts" class="model-integrity-counts"></div><div id="modelIntegrityWarnings" class="model-integrity-warnings"></div></section>
       <section class="panel settings-panel"><h2>💰 Savings Ledger</h2><p>ประวัติยอดงบส่วนเกินและการปรับยอดหลังปิดเดือน</p><div id="savingsLedgerList" class="simple-list"></div></section>
       <section class="panel settings-panel"><h2>กติกาการคำนวณ</h2><ul class="rules"><li>งบทุกหมวดเริ่มจาก Template และแยกตามเดือน</li><li>รายรับพิเศษไม่เปลี่ยนงบที่จัดสรรไว้</li><li>เงินสด/บัญชี และบัตรเครดิตแยกวงเงินในแต่ละหมวด</li><li>Planned Expenses ยังไม่ถูกนับเป็น Actual</li><li>ยอดเกินงบติดลบและไม่มีการโยกงบข้ามหมวด</li><li>โอนเฉพาะยอดเหลือ Cash / Bank หลังหัก Actual และ Planned ที่อยู่ในหมวดงบเข้า Savings</li><li>Credit Card ไม่ถือเป็นเงินสดและไม่โอนเข้า Savings</li></ul></section>
     </section>
@@ -401,6 +432,12 @@
     <label>ประเภทสินทรัพย์<select id="assetCategory"><option value="cash">เงินสด / เงินฝาก</option><option value="investment">หุ้น / กองทุน</option><option value="gold">ทองคำ</option><option value="property">อสังหาริมทรัพย์</option><option value="insurance">ประกัน / เงินออม</option><option value="vehicle">ยานพาหนะ</option><option value="other">อื่น ๆ</option><option value="retirement">กองทุนเกษียณ / PVD</option></select></label>
     <label>ชื่อรายการ<input id="assetName" required placeholder="เช่น เงินฝาก / กองทุน / ทองคำ"></label>
     <label>มูลค่าปัจจุบัน (บาท)<input id="assetValue" type="number" min="0" step="0.01" required inputmode="decimal"></label>
+    <details class="quick-more asset-extra-fields"><summary>รายละเอียดเพิ่มเติม <span>ประเภทสินทรัพย์ · จำนวนหน่วย · วันที่ประเมิน</span></summary><div class="quick-more-content">
+      <label>ประเภท / ชื่อกองทุน / สถาบัน<input id="assetClass" maxlength="100" placeholder="เช่น Mutual Fund / EGAT Cooperative"></label>
+      <div class="form-grid"><label>จำนวนหน่วย<input id="assetUnits" type="number" min="0" step="any" inputmode="decimal" placeholder="ไม่บังคับ"></label><label>หน่วยนับ<input id="assetUnitLabel" maxlength="30" placeholder="หุ้น / หน่วย / กรัม"></label></div>
+      <label>วันที่ประเมินมูลค่า<input id="assetValuationDate" type="date"></label>
+      <label>หมายเหตุ<input id="assetNote" maxlength="240" placeholder="เช่น ยอดจาก Statement ล่าสุด"></label>
+    </div></details>
     <button class="primary-btn full" type="submit">บันทึกข้อมูล</button>
   </form></dialog>
 
@@ -416,10 +453,28 @@
     <div class="dialog-actions"><button type="button" class="soft-btn" data-close="goalDialog">ยกเลิก</button><button class="primary-btn" type="submit">บันทึกเป้าหมาย</button></div>
   </form></dialog>
 
+  <dialog id="monthLineDialog" class="sheet"><form id="monthLineForm">
+    <div class="sheet-head"><div><p class="eyebrow">MONTHLY PLAN EDITOR</p><h2 id="monthLineDialogTitle">เพิ่มรายการในแผน</h2></div><button type="button" class="icon-btn" data-close="monthLineDialog" aria-label="ปิด">✕</button></div>
+    <input type="hidden" id="monthLineMonth"><input type="hidden" id="monthLineIndex">
+    <label>ชื่อรายการ<input id="monthLineName" required maxlength="100" placeholder="เช่น ค่าอินเทอร์เน็ต"></label>
+    <label>จำนวนเงิน (บาท)<input id="monthLineAmount" type="number" required min="0" step="0.01" inputmode="decimal"></label>
+    <label id="monthLineGroupLabel">ประเภท<select id="monthLineGroup"><option value="Fixed expense">ค่าใช้จ่ายประจำ</option><option value="Variable expense">ค่าใช้จ่ายผันแปร</option><option value="Savings / investment">ออม / ลงทุน</option></select></label>
+    <p class="form-hint">เมื่อบันทึก ระบบจะคำนวณค่าใช้จ่าย ออม/ลงทุน เงินไหลออก และเงินเหลือตามแผนใหม่ทันที โดยไม่สร้าง Actual</p>
+    <div class="dialog-actions"><button type="button" class="soft-btn" data-close="monthLineDialog">ยกเลิก</button><button class="primary-btn" type="submit">บันทึกข้อมูล</button></div>
+  </form></dialog>
+
+  <dialog id="monthlyPlanMonthDialog" class="sheet"><form id="monthlyPlanMonthForm">
+    <div class="sheet-head"><div><p class="eyebrow">MONTHLY PLAN SETUP</p><h2>สร้างแผนรายเดือน</h2></div><button type="button" class="icon-btn" data-close="monthlyPlanMonthDialog" aria-label="ปิด">✕</button></div>
+    <label>เดือนที่ต้องการสร้าง<input id="newMonthlyPlanMonth" type="month" required></label>
+    <label>คัดลอกรายการจากเดือน<select id="copyMonthlyPlanFrom"><option value="">เริ่มแผนเปล่า</option></select></label>
+    <p class="form-hint">การคัดลอกจะนำเฉพาะรายการ Plan และรายรับตามแผน ไม่คัดลอก Actual หรือธุรกรรมจริง</p>
+    <div class="dialog-actions"><button type="button" class="soft-btn" data-close="monthlyPlanMonthDialog">ยกเลิก</button><button class="primary-btn" type="submit">สร้างแผน</button></div>
+  </form></dialog>
+
   <dialog id="workbookImportDialog" class="sheet"><div class="sheet-inner">
     <div class="sheet-head"><div><p class="eyebrow">IMPORT REVIEW</p><h2>ตรวจสอบข้อมูลก่อนนำเข้า</h2></div><button type="button" class="icon-btn" data-close="workbookImportDialog" aria-label="ปิด">✕</button></div>
     <div class="import-preview-list"><div><span>สินทรัพย์ใน Workbook</span><b id="workbookPreviewAssets">8 รายการ</b></div><div><span>แผนรายเดือน</span><b id="workbookPreviewPlans">2 เดือน</b></div><div><span>เป้าหมาย</span><b id="workbookPreviewGoals">2 เป้าหมาย</b></div></div>
-    <div class="plan-reconciliation-note"><b>ข้อควรทราบก่อนนำเข้า</b><ul><li>ไม่สร้างธุรกรรม Actual เพราะ Workbook ยังไม่มีข้อมูล Actual</li><li>ยอดหนี้สิน 0 และยอดเงินเปิดงบ 0 ยังไม่ได้ยืนยัน จึงไม่ถือว่าไม่มีหนี้/เงินสด</li><li>ต้นทุนซื้อสินทรัพย์ไม่ได้ระบุ จึงไม่คำนวณกำไร/ขาดทุน</li><li>หากมีสินทรัพย์ชื่อเดียวกันใน STARK จะเชื่อมรายการและไม่เขียนทับมูลค่าปัจจุบัน</li><li>การนำเข้า Workbook ชุดนี้ทำได้ครั้งเดียวเพื่อป้องกันข้อมูลซ้ำ</li></ul></div>
+    <div class="plan-reconciliation-note"><b>ข้อควรทราบก่อนนำเข้า</b><ul><li>ไม่สร้างธุรกรรม Actual เพราะ Workbook ยังไม่มีข้อมูล Actual</li><li>ยอดหนี้สิน 0 และยอดเงินเปิดงบ 0 ยังไม่ได้ยืนยัน จึงไม่ถือว่าไม่มีหนี้/เงินสด</li><li>ต้นทุนซื้อสินทรัพย์ไม่ได้ระบุ จึงไม่คำนวณกำไร/ขาดทุน</li><li>หากมีสินทรัพย์ชื่อเดียวกันใน STARK จะเชื่อมรายการและไม่เขียนทับมูลค่าปัจจุบัน</li><li>ชุดข้อมูล Workbook ที่ฝังมาเป็นการนำเข้าครั้งเดียวเพื่อป้องกันข้อมูลซ้ำ; หากต้องแก้แผน ให้ใช้หน้า Monthly Plan หรือ Import CSV</li></ul></div>
     <div class="dialog-actions"><button type="button" class="soft-btn" data-close="workbookImportDialog">ยกเลิก</button><button type="button" class="primary-btn" id="confirmWorkbookImportBtn">นำเข้าข้อมูลชุดนี้</button></div>
   </div></dialog>
 
@@ -434,6 +489,6 @@
   </div></dialog>
 
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="./app.js?v=4.0.0" defer></script>
+  <script src="./app.js?v=4.1.0" defer></script>
 </body>
 </html>

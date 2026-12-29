@@ -1,4 +1,15 @@
-# STARK 4.0.0 — Detailed QA Report
+# STARK 4.1.0 — QA Report
+
+Historical 4.0.2 QA details retained below; release-specific validation is in Section 9.
+
+## Release delta
+- Monthly Plan line edit/add/delete with automatic recalculation.
+- Monthly income plan edit.
+- CSV UTF-8 monthly-plan import with header/type/month validation and overwrite confirmation.
+- Collapsible dashboard and monthly-plan sections.
+- Existing storage key and schema retained.
+
+# STARK 4.0.2 — Historical Detailed QA Report
 
 วันที่ตรวจสอบ: 29 ธันวาคม 2026
 
@@ -82,3 +93,56 @@ These are hypothetical model outputs and are not guaranteed returns. The source 
 - Headless Chromium visual capture was attempted but the browser process timed out in this environment; therefore no browser screenshot/console validation is claimed.
 - No GitHub Pages deployment was performed or verified.
 - Automated smoke tests do not prove visual rendering in every iOS Safari version.
+
+## 8. STARK 4.0.2 — Additional flexibility regression
+
+| รายการ | ผล | ขอบเขต |
+|---|---|---|
+| Monthly Plan month creation UI | PASS | มีตัวเลือกสร้างเดือนและเลือกเดือนต้นทางสำหรับคัดลอก |
+| Monthly Plan copy isolation | PASS (source review) | คัดลอกเฉพาะ Plan lines และ incomePlan; ไม่แตะ transactions |
+| Wealth metadata editor | PASS (source review) | assetClass, units, unitLabel, valuationDate, note เพิ่ม/แก้ไขได้ |
+| Workbook re-review | PASS | เรียกนำเข้าซ้ำแบบ idempotent; ไม่เพิ่มข้อมูลซ้ำและไม่เขียนทับยอดเดิม |
+| Legacy storage compatibility | PASS | Key และ Schema คงเดิม |
+
+ข้อจำกัดที่ยังคงอยู่: ยังไม่รองรับ .xlsx โดยตรง; Monthly Plan CSV เป็นรูปแบบนำเข้าแผนเท่านั้น; ยังไม่มี real-device iPhone Safari audit หรือ live GitHub Pages deployment test.
+
+
+## 9. STARK 4.1.0 — Full Model Audit & Dashboard Flexibility
+
+### Scope
+- Audited all persisted models: transactions, legacy budgets, budget templates, monthly budgets, planned expenses, completed schedules, assets, portfolio holdings, goals, monthly plans, savings ledger, monthly closings, retirement assumptions, workbook import history/meta, and UI preferences.
+- Added diagnostic checks for dangling references, duplicated Portfolio links, linked value mismatches, duplicate Monthly Plan line IDs across months, invalid/duplicate derived totals, orphan schedule references, missing Budget Template references, Savings Ledger references, duplicate Workbook import source IDs, and invalid retirement assumptions.
+- Diagnostics do not automatically delete or rewrite financial records.
+
+### Defects corrected
+1. Workbook seed import previously copied Monthly Plan lines without stable IDs and without canonical derived totals. Import now assigns each line a unique ID and recalculates Consumption Expense Plan, Investment Plan, Total Outflow Plan, and Plan Surplus before saving.
+2. Monthly Plan normalization now prevents line ID collisions across months and recomputes derived totals from line items.
+3. Normalized legacy/current state is persisted during startup when normalization changes the data model; failed storage writes raise a startup notice.
+4. Portfolio sync initializes its collection safely and matches an unlinked holding only when its category also matches the source Asset.
+5. Dashboard preference persistence now rolls back the in-memory view configuration if local storage fails.
+6. Selected Dashboard preset buttons expose their selected state with `aria-pressed`; selected-state colors are defined for both light and dark themes.
+
+### Dashboard
+- Added Simple, Full, and Wealth presets.
+- Simple keeps Net Worth, Actual Cashflow, Allocation, Forecast, Budget Categories, and Financial Modules visible while hiding secondary Planned, Recent, and Trends sections.
+- Full displays all sections and opens disclosures.
+- Wealth emphasizes Net Worth, Financial Modules, and historical trends.
+- User can still toggle individual sections, expand/collapse all, and reset to Simple. Preferences are stored under `uiPreferences` and do not modify accounting models.
+
+### Automated verification run
+| Check | Result |
+|---|---|
+| `node --check app.js` | PASS |
+| `node --test tests/*.test.js` | PASS — 2 test files, 0 failures |
+| Workbook seed import reconciliation | PASS — no model integrity warnings in imported fixture |
+| Portfolio single-source / no double count | PASS |
+| Model reference diagnostics | PASS |
+| Dashboard preset preference normalization | PASS |
+| Dashboard markup/control presence | PASS |
+| HTML ID / static asset smoke tests | PASS |
+
+### Not verified in this environment
+- Chromium browser automation was attempted, but navigation was blocked by the execution environment (`ERR_BLOCKED_BY_ADMINISTRATOR`). No browser-rendered screenshot or interactive visual test is claimed.
+- No real iPhone Safari / Add to Home Screen / keyboard / VoiceOver test was performed.
+- GitHub Pages deployment was not performed or verified.
+- User-specific balances and liabilities still require reconciliation after upgrade; imported Workbook values are historical reference values (Dec 2026), not automatically current market values.

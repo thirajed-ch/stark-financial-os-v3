@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 
-// STARK 4.0.0 — Financial OS: budget, wealth, goals, retirement and JARVIS workbook integration.
+// STARK 4.1.0 — Financial OS: validated models, linked wealth records and configurable dashboard.
 const KEY = 'stark_financial_os_v3_core';
 const SCHEMA = 5;
 const $ = id => document.getElementById(id);
@@ -81,7 +81,8 @@ const JARVIS_WORKBOOK_SEED = {
 const blankState = () => ({
   schemaVersion:SCHEMA, transactions:[], budgets:{}, assets:[], plannedExpenses:[], completedSchedules:[],
   budgetTemplates:[], monthlyBudgets:{}, savingsLedger:[], monthlyClosings:{}, portfolioHoldings:[], goals:[], monthlyPlans:{},
-  retirementAssumptions:null, workbookImportHistory:[], workbookMeta:null, updatedAt:new Date().toISOString()
+  retirementAssumptions:null, workbookImportHistory:[], workbookMeta:null,
+  uiPreferences:{dashboard:{preset:'simple',visible:{...DASHBOARD_PRESETS.simple},collapsed:{...DASHBOARD_COLLAPSE_DEFAULTS}}}, updatedAt:new Date().toISOString()
 });
 const safeArray = x => Array.isArray(x) ? x : [];
 const escapeHtml = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -125,6 +126,169 @@ function legacyRowsForMonth(raw,month) {
   if(legacy && (Array.isArray(legacy.cash)||Array.isArray(legacy.card))) return legacyMonthBudget(legacy);
   return safeArray(raw.monthlyBudgets?.[month]).map(row=>({name:row.name,cashAmount:row.cashAmount!==undefined?row.cashAmount:Number(row.amount||0),cardAmount:Number(row.cardAmount||0),id:row.id,icon:row.icon}));
 }
+const PLAN_GROUPS = ['Fixed expense','Variable expense','Savings / investment'];
+const PORTFOLIO_CATEGORIES = ['cash','investment','gold'];
+const DASHBOARD_SECTION_KEYS = ['networth','cashflow','allocation','forecast','categories','planned','recent','modules','trends'];
+const DASHBOARD_COLLAPSE_DEFAULTS = {actualBreakdown:true,forecast:true,categories:true,planned:true,recent:true,modules:true,trends:true};
+const DASHBOARD_PRESETS = {
+  simple:{networth:true,cashflow:true,allocation:true,forecast:true,categories:true,planned:false,recent:false,modules:true,trends:false},
+  full:{networth:true,cashflow:true,allocation:true,forecast:true,categories:true,planned:true,recent:true,modules:true,trends:true},
+  wealth:{networth:true,cashflow:false,allocation:false,forecast:false,categories:false,planned:false,recent:false,modules:true,trends:true}
+};
+function normalizeMonthlyPlans(raw) {
+  if(!isRecord(raw)) return {};
+  const usedIds=new Set();
+  return Object.fromEntries(Object.entries(raw).map(([month,plan])=>{
+    const safePlan=isRecord(plan)?plan:{};
+    const lines=safeArray(safePlan.lines).filter(isRecord).map(line=>{
+      let id=String(line.id||'');if(!id||usedIds.has(id))id=uid();usedIds.add(id);
+      return {...line,id,name:String(line.name||'').trim(),amount:round2(line.amount),group:PLAN_GROUPS.includes(line.group)?line.group:'Variable expense'};
+    });
+    const incomePlan=round2(safePlan.incomePlan),consumptionExpensePlan=round2(lines.filter(x=>x.group!=='Savings / investment').reduce((sum,x)=>sum+x.amount,0)),investmentPlan=round2(lines.filter(x=>x.group==='Savings / investment').reduce((sum,x)=>sum+x.amount,0)),totalOutflowPlan=round2(consumptionExpensePlan+investmentPlan);
+    return [month,{...safePlan,month:safePlan.month||month,incomePlan,consumptionExpensePlan,investmentPlan,totalOutflowPlan,planSurplus:round2(incomePlan-totalOutflowPlan),lines}];
+  }));
+}
+function normalizeUiPreferences(raw) {
+  const dashboard=isRecord(raw?.dashboard)?raw.dashboard:{};
+  const hasVisibility=isRecord(dashboard.visible)&&Object.keys(dashboard.visible).length>0;
+  const preset=['simple','full','wealth','custom'].includes(dashboard.preset)?dashboard.preset:(hasVisibility?'custom':'simple');
+  return {
+    dashboard:{
+      preset,
+      visible:isRecord(dashboard.visible)?{...DASHBOARD_PRESETS.simple,...dashboard.visible}:{...DASHBOARD_PRESETS.simple},
+      collapsed:isRecord(dashboard.collapsed)?{...DASHBOARD_COLLAPSE_DEFAULTS,...dashboard.collapsed}:{...DASHBOARD_COLLAPSE_DEFAULTS}
+    }
+  };
+}
+function syncPortfolioHoldingForAsset(asset) {
+  if(!asset?.id)return;
+  if(!Array.isArray(state.portfolioHoldings))state.portfolioHoldings=[];
+  const index=state.portfolioHoldings.findIndex(h=>h.assetId===asset.id || (!h.assetId&&categoryKey(h.name)===categoryKey(asset.name)&&(!h.category||h.category===(asset.category||'other'))));
+  const eligible=asset.kind==='asset'&&PORTFOLIO_CATEGORIES.includes(asset.category||'other');
+  if(!eligible){if(index>=0)state.portfolioHoldings.splice(index,1);return;}
+  const holding={id:index>=0?state.portfolioHoldings[index].id:uid(),name:asset.name,assetId:asset.id,category:asset.category||'other',assetClass:asset.assetClass||'',units:asset.units??null,unitLabel:asset.unitLabel||'',reportedValue:Number(asset.value||0),valuationDate:asset.valuationDate||asset.asOfDate||'',source:asset.source||'manual'};
+  if(index>=0)state.portfolioHoldings[index]={...state.portfolioHoldings[index],...holding};
+  else state.portfolioHoldings.push(holding);
+}
+function reconcilePortfolioHoldings() {
+  const before=JSON.stringify(safeArray(state.portfolioHoldings));
+  for(const asset of safeArray(state.assets))syncPortfolioHoldingForAsset(asset);
+  return before!==JSON.stringify(safeArray(state.portfolioHoldings));
+}
+function auditStateModels() {
+  const warnings=[];
+  const assets=safeArray(state.assets),holdings=safeArray(state.portfolioHoldings),goals=safeArray(state.goals),plans=isRecord(state.monthlyPlans)?state.monthlyPlans:{},transactions=safeArray(state.transactions),templates=safeArray(state.budgetTemplates),monthlyBudgets=isRecord(state.monthlyBudgets)?state.monthlyBudgets:{},planned=safeArray(state.plannedExpenses),closings=isRecord(state.monthlyClosings)?state.monthlyClosings:{},ledger=safeArray(state.savingsLedger),completed=safeArray(state.completedSchedules),history=safeArray(state.workbookImportHistory);
+  const assetIds=new Set(assets.map(a=>a?.id).filter(Boolean)),plannedIds=new Set(planned.map(p=>p?.id).filter(Boolean)),templateIds=new Set(templates.map(t=>t?.id).filter(Boolean));
+  const seenAssets=new Set(),seenHoldingAssetIds=new Set(),seenHoldingIds=new Set(),seenPlanLineIds=new Set();
+  for(const asset of assets){
+    if(!asset||typeof asset!=='object')continue;
+    if(!['asset','debt'].includes(asset.kind))warnings.push(`สินทรัพย์/หนี้สิน “${asset.name||'ไม่ระบุชื่อ'}” ไม่มีประเภท Asset / Debt ที่ถูกต้อง`);
+    if(!Number.isFinite(Number(asset.value)))warnings.push(`สินทรัพย์/หนี้สิน “${asset.name||'ไม่ระบุชื่อ'}” ไม่มีมูลค่าตัวเลขที่ตรวจสอบได้`);
+    const key=`${asset.kind||'asset'}|${categoryKey(asset.name)}`;
+    if(seenAssets.has(key))warnings.push(`มีชื่อสินทรัพย์/หนี้สินซ้ำ: ${asset.name}`); else seenAssets.add(key);
+  }
+  for(const holding of holdings){
+    if(!holding||typeof holding!=='object')continue;
+    if(holding.id&&seenHoldingIds.has(holding.id))warnings.push(`Portfolio Holding มี ID ซ้ำ: ${holding.id}`);else if(holding.id)seenHoldingIds.add(holding.id);
+    if(holding.assetId){
+      if(!assetIds.has(holding.assetId))warnings.push(`Portfolio Holding “${holding.name}” ไม่มีสินทรัพย์ต้นทาง`);
+      else {
+        if(seenHoldingAssetIds.has(holding.assetId))warnings.push(`สินทรัพย์ ${holding.name} ถูกเชื่อมกับ Portfolio Holdings มากกว่าหนึ่งรายการ`);else seenHoldingAssetIds.add(holding.assetId);
+        const asset=assets.find(a=>a?.id===holding.assetId);
+        if(asset&&(asset.kind!=='asset'||!PORTFOLIO_CATEGORIES.includes(asset.category||'other')))warnings.push(`Portfolio Holding “${holding.name}” ไม่ตรงประเภทสินทรัพย์ต้นทาง`);
+        if(asset&&Math.abs(Number(holding.reportedValue||0)-Number(asset.value||0))>0.01)warnings.push(`มูลค่า Portfolio “${holding.name}” ไม่ตรงกับสินทรัพย์ต้นทาง`);
+      }
+    }
+  }
+  for(const goal of goals){
+    if(!goal||typeof goal!=='object')continue;
+    if(goal.targetDate&&!validDate(goal.targetDate))warnings.push(`เป้าหมาย “${goal.name}” มีวันที่เป้าหมายไม่ถูกต้อง`);
+    if(Number(goal.savedAmount||0)>Number(goal.targetAmount||0))warnings.push(`เป้าหมาย “${goal.name}” มียอดสะสมมากกว่าเป้าหมาย`);
+  }
+  for(const [month,plan] of Object.entries(plans)){
+    if(!isRecord(plan)){warnings.push(`Monthly Plan ${month} ไม่มีข้อมูลในรูปแบบ Object`);continue;}
+    if(!validMonth(month)||plan.month!==month)warnings.push(`Monthly Plan ${month} มีเดือนอ้างอิงไม่ตรงกัน`);
+    const ids=new Set();let consumption=0,investment=0;
+    for(const line of safeArray(plan.lines)){
+      if(!isRecord(line)){warnings.push(`Monthly Plan ${month} มีรายการที่ไม่ใช่ Object`);continue;}
+      if(!line.id||ids.has(line.id))warnings.push(`Monthly Plan ${month} มีรหัสรายการว่างหรือซ้ำ`);ids.add(line.id);
+      if(line.id&&seenPlanLineIds.has(line.id))warnings.push(`Monthly Plan มีรหัสรายการซ้ำข้ามเดือน: ${line.id}`);else if(line.id)seenPlanLineIds.add(line.id);
+      if(!String(line.name||'').trim()||!Number.isFinite(Number(line.amount))||Number(line.amount)<0||!PLAN_GROUPS.includes(line.group))warnings.push(`Monthly Plan ${month} มีรายละเอียดรายการไม่ถูกต้อง`);
+      if(line.group==='Savings / investment')investment+=Number(line.amount||0);else consumption+=Number(line.amount||0);
+    }
+    const total=round2(consumption+investment),surplus=round2(Number(plan.incomePlan||0)-total);
+    if(plan.totalOutflowPlan!==undefined&&Math.abs(Number(plan.totalOutflowPlan)-total)>0.01)warnings.push(`ยอด Total Outflow ของ Monthly Plan ${month} ไม่ตรงกับรายการย่อย`);
+    if(plan.consumptionExpensePlan!==undefined&&Math.abs(Number(plan.consumptionExpensePlan)-consumption)>0.01)warnings.push(`ยอด Consumption Plan ของ ${month} ไม่ตรงกับรายการย่อย`);
+    if(plan.investmentPlan!==undefined&&Math.abs(Number(plan.investmentPlan)-investment)>0.01)warnings.push(`ยอด Savings / Investment Plan ของ ${month} ไม่ตรงกับรายการย่อย`);
+    if(plan.planSurplus!==undefined&&Math.abs(Number(plan.planSurplus)-surplus)>0.01)warnings.push(`ยอด Plan Surplus ของ ${month} ไม่ตรงกับสูตร`);
+  }
+  for(const tx of transactions){if(tx?.scheduleId&&!plannedIds.has(tx.scheduleId))warnings.push(`ธุรกรรม ${tx.id||''} อ้างถึง Planned ที่ไม่พบ`);}
+  for(const schedule of completed){
+    if(typeof schedule!=='string'||!schedule.includes('|')){warnings.push('Completed Schedules มีรูปแบบข้อมูลไม่ถูกต้อง');continue;}
+    const split=schedule.lastIndexOf('|'),id=schedule.slice(0,split);
+    if(id&&!plannedIds.has(id))warnings.push(`Completed Schedule อ้างถึง Planned ที่ไม่พบ: ${id}`);
+  }
+  for(const [month,rows] of Object.entries(monthlyBudgets)){
+    for(const row of safeArray(rows))if(row?.templateId&&!templateIds.has(row.templateId))warnings.push(`Budget ${month} อ้างถึง Template ที่ไม่พบ: ${row.name||row.templateId}`);
+  }
+  for(const entry of ledger){
+    const rows=monthlyBudgets[entry?.month];
+    if(Array.isArray(rows)&&!rows.some(row=>row.id===entry.categoryId))warnings.push(`Savings Ledger ${entry.month} อ้างถึงหมวดงบที่ไม่พบ: ${entry.categoryName||entry.categoryId}`);
+    if(entry?.closingId&&!closings[entry.month])warnings.push(`Savings Ledger ${entry.month} อ้างถึง Closing ที่ไม่พบ`);
+  }
+  const sourceIds=new Set();for(const item of history){if(item?.sourceId&&sourceIds.has(item.sourceId))warnings.push(`Workbook Import History ซ้ำ: ${item.sourceId}`);else if(item?.sourceId)sourceIds.add(item.sourceId);}
+  if(state.retirementAssumptions&&!validateRetirementAssumptions(state.retirementAssumptions).valid)warnings.push(`Retirement Assumptions ไม่ถูกต้อง: ${validateRetirementAssumptions(state.retirementAssumptions).message}`);
+  return {warnings,counts:{transactions:transactions.length,legacyBudgetMonths:Object.keys(isRecord(state.budgets)?state.budgets:{}).length,budgetTemplates:templates.length,monthlyBudgetMonths:Object.keys(monthlyBudgets).length,plannedExpenses:planned.length,completedSchedules:completed.length,assets:assets.length,portfolioHoldings:holdings.length,goals:goals.length,monthlyPlans:Object.keys(plans).length,monthlyPlanLines:Object.values(plans).reduce((n,p)=>n+safeArray(p?.lines).length,0),monthlyClosings:Object.keys(closings).length,savingsLedger:ledger.length,workbookImports:history.length,workbookMeta:isRecord(state.workbookMeta)?1:0,retirementAssumptions:isRecord(state.retirementAssumptions)?1:0,dashboardPreferences:isRecord(state.uiPreferences?.dashboard)?1:0}};
+}
+function dashboardPreferences() {
+  if(!isRecord(state.uiPreferences))state.uiPreferences=normalizeUiPreferences(null);
+  if(!isRecord(state.uiPreferences.dashboard))state.uiPreferences.dashboard=normalizeUiPreferences(null).dashboard;
+  return state.uiPreferences.dashboard;
+}
+function applyDashboardPreferences() {
+  const prefs=dashboardPreferences();
+  document.querySelectorAll('[data-dashboard-section]').forEach(el=>{
+    const key=el.dataset.dashboardSection;
+    el.hidden=prefs.visible[key]===false;
+  });
+  document.querySelectorAll('[data-dashboard-toggle]').forEach(input=>{
+    input.checked=prefs.visible[input.dataset.dashboardToggle]!==false;
+  });
+  document.querySelectorAll('[data-dashboard-collapse]').forEach(el=>{
+    const key=el.dataset.dashboardCollapse;
+    if(Object.prototype.hasOwnProperty.call(prefs.collapsed,key))el.open=!prefs.collapsed[key];
+    else if(Object.prototype.hasOwnProperty.call(DASHBOARD_COLLAPSE_DEFAULTS,key))el.open=!DASHBOARD_COLLAPSE_DEFAULTS[key];
+  });
+  document.querySelectorAll('[data-dashboard-preset]').forEach(button=>{
+    const selected=button.dataset.dashboardPreset===(prefs.preset||'custom');
+    button.classList.toggle('is-selected',selected);button.setAttribute('aria-pressed',String(selected));
+  });
+}
+function applyDashboardPreset(preset,persist=true) {
+  if(!DASHBOARD_PRESETS[preset])return false;
+  const previous=JSON.stringify(state.uiPreferences||{}),prefs=dashboardPreferences();prefs.preset=preset;prefs.visible={...DASHBOARD_PRESETS[preset]};
+  if(preset==='full')prefs.collapsed={actualBreakdown:false,forecast:false,categories:false,planned:false,recent:false,modules:false,trends:false};
+  else prefs.collapsed={...DASHBOARD_COLLAPSE_DEFAULTS};
+  if(persist&&!saveState()){state.uiPreferences=JSON.parse(previous);applyDashboardPreferences();return false;}
+  applyDashboardPreferences();return true;
+}
+function saveDashboardCollapseState(key,isOpen,element=null) {
+  if(!key)return;
+  const collapsed=dashboardPreferences().collapsed,previous=collapsed[key];
+  collapsed[key]=!isOpen;
+  if(!saveState()){
+    if(previous===undefined)delete collapsed[key];else collapsed[key]=previous;
+    if(element)element.open=previous===undefined?!DASHBOARD_COLLAPSE_DEFAULTS[key]:!previous;
+  }
+}
+function renderModelIntegrity() {
+  const report=auditStateModels();
+  setText('modelIntegrityStatus',report.warnings.length?`ต้องตรวจสอบ ${report.warnings.length} จุด`:'โครงสร้างข้อมูลหลักพร้อมใช้งาน · ไม่พบความสัมพันธ์ผิดปกติ');
+  const labels=[['transactions','ธุรกรรม'],['legacyBudgetMonths','งบเดิม'],['budgetTemplates','Budget Templates'],['monthlyBudgetMonths','เดือนที่มีงบ'],['plannedExpenses','Planned'],['completedSchedules','Planned ที่ปิดแล้ว'],['assets','สินทรัพย์ / หนี้สิน'],['portfolioHoldings','Portfolio Holdings'],['goals','เป้าหมาย'],['monthlyPlans','Monthly Plans'],['monthlyPlanLines','รายการแผนรายเดือน'],['monthlyClosings','เดือนที่ปิดบัญชี'],['savingsLedger','Savings Ledger'],['workbookImports','ประวัติ Workbook'],['workbookMeta','Workbook Metadata'],['retirementAssumptions','Retirement Model'],['dashboardPreferences','Dashboard Preferences']];
+  $('modelIntegrityCounts').innerHTML=labels.map(([key,label])=>`<div class="integrity-count"><span>${label}</span><b>${report.counts[key]}</b></div>`).join('');
+  $('modelIntegrityWarnings').innerHTML=report.warnings.length?report.warnings.map(w=>`<div class="integrity-warning">⚠ ${escapeHtml(w)}</div>`).join(''):'<div class="integrity-ok">✓ ไม่พบรายการที่ขาดความสัมพันธ์ใน Model สำคัญ</div>';
+}
+
 function migrateLegacyState(old) {
   const next=blankState();
   next.transactions=safeArray(old.transactions).map(t=>({...t,id:t.id||uid(),incomeClass:t.incomeClass||'regular'}));
@@ -132,6 +296,12 @@ function migrateLegacyState(old) {
   next.assets=safeArray(old.assets).map(a=>({...a,id:a.id||uid()}));
   next.plannedExpenses=safeArray(old.plannedExpenses).map(p=>({...p,id:p.id||uid(),category:p.category||p.name||'อื่น ๆ'}));
   next.completedSchedules=safeArray(old.completedSchedules);
+  next.portfolioHoldings=safeArray(old.portfolioHoldings).map(x=>({...x,id:x.id||uid()}));
+  next.goals=safeArray(old.goals).map(x=>({...x,id:x.id||uid()}));
+  next.monthlyPlans=normalizeMonthlyPlans(old.monthlyPlans);
+  next.retirementAssumptions=isRecord(old.retirementAssumptions)?{...old.retirementAssumptions}:null;
+  next.workbookImportHistory=safeArray(old.workbookImportHistory);next.workbookMeta=isRecord(old.workbookMeta)?old.workbookMeta:null;
+  next.uiPreferences=normalizeUiPreferences(old.uiPreferences);
   next.savingsLedger=safeArray(old.savingsLedger).map(x=>({...x,id:x.id||uid(),channel:x.channel||'cash'}));
   next.monthlyClosings=old.monthlyClosings&&typeof old.monthlyClosings==='object'?old.monthlyClosings:{};
   const months=[...new Set([...Object.keys(next.budgets),...Object.keys(old.monthlyBudgets||{})])].sort();
@@ -175,7 +345,8 @@ function normalizeState(raw) {
     monthlyClosings:isRecord(raw.monthlyClosings)?raw.monthlyClosings:{},
     portfolioHoldings:safeArray(raw.portfolioHoldings).map(x=>({...x,id:x.id||uid()})),
     goals:safeArray(raw.goals).map(x=>({...x,id:x.id||uid()})),
-    monthlyPlans:isRecord(raw.monthlyPlans)?raw.monthlyPlans:{},
+    monthlyPlans:normalizeMonthlyPlans(raw.monthlyPlans),
+    uiPreferences:normalizeUiPreferences(raw.uiPreferences),
     retirementAssumptions:isRecord(raw.retirementAssumptions)?{...raw.retirementAssumptions}:null,
     workbookImportHistory:safeArray(raw.workbookImportHistory),
     workbookMeta:isRecord(raw.workbookMeta)?raw.workbookMeta:null,
@@ -197,7 +368,8 @@ try {
     const parsed = JSON.parse(raw);
     if (parsed && [3,4,5].includes(Number(parsed.schemaVersion))) {
       state = normalizeState(parsed);
-      if (Number(parsed.schemaVersion)<SCHEMA) { localStorage.setItem(KEY+'_pre_311_backup_v'+parsed.schemaVersion,raw); saveState(); }
+      if (Number(parsed.schemaVersion)<SCHEMA) localStorage.setItem(KEY+'_pre_311_backup_v'+parsed.schemaVersion,raw);
+      if(JSON.stringify(parsed)!==JSON.stringify(state)&&!saveState())startupNotice='ปรับโครงสร้างข้อมูลเดิมแล้ว แต่บันทึกการอัปเกรดไม่สำเร็จ กรุณาดาวน์โหลด Backup และตรวจพื้นที่จัดเก็บ';
     } else {
       localStorage.setItem(KEY+'_recovery_'+Date.now(),raw);
       startupNotice='พบข้อมูลเดิมที่ไม่รองรับเวอร์ชันนี้ ระบบเก็บสำเนา Recovery ไว้แล้วและเริ่มด้วยข้อมูลว่าง';
@@ -212,6 +384,7 @@ try {
   startupNotice='พบข้อมูลในเครื่องที่อ่านไม่ได้ ระบบเก็บสำเนา Recovery เท่าที่ทำได้และเริ่มด้วยข้อมูลว่าง กรุณาตรวจสอบ Backup ก่อนบันทึกข้อมูลใหม่';
 }
 reconcileClosedMonthsOnStartup();
+if(reconcilePortfolioHoldings()&&!saveState())startupNotice=startupNotice?`${startupNotice} · ปรับข้อมูล Portfolio ในหน่วยความจำแล้ว แต่บันทึกไม่สำเร็จ กรุณา Backup`:'ปรับ Portfolio Holdings ให้เชื่อมกับสินทรัพย์ต้นทางแล้ว แต่บันทึกไม่สำเร็จ กรุณา Backup';
 
 function notify(message) {
   const el = $('toast'); if (!el) return;
@@ -526,7 +699,7 @@ function removeMonthCategory(categoryId,month=selectedMonth) {
   const rows=Array.isArray(state.monthlyBudgets[month])?state.monthlyBudgets[month]:[];
   const cat=rows.find(x=>x.id===categoryId);
   if(!cat)return {ok:false,message:'ไม่พบหมวดงบนี้'};
-  const hasActual=monthTransactions(month).some(t=>t.type==='expense'&&categoryKey(t.category)===categoryKey(cat.name));
+  const hasActual=monthTransactions(month).some(t=>actual(t)&&visibleTransaction(t)&&t.type==='expense'&&categoryKey(t.category)===categoryKey(cat.name));
   const hasPlan=occurrencesForMonth(month).some(p=>categoryKey(p.category||p.name)===categoryKey(cat.name));
   const hasLedger=state.savingsLedger.some(x=>x.month===month&&x.categoryId===categoryId);
   if(hasActual||hasPlan||hasLedger)return {ok:false,message:'ยังนำหมวดออกไม่ได้ เพราะมีรายการจริง แผนรายจ่าย หรือประวัติ Savings ผูกอยู่ กรุณาย้าย/จัดการรายการเหล่านั้นก่อน'};
@@ -613,6 +786,7 @@ function renderHome() {
   $('homeBudgetAlert').hidden=!stats.overCount;
   $('homeBudgetAlert').textContent=stats.overCount?`⚠️ มี ${stats.overCount} ซองงบเกินวงเงิน รวม ${money(stats.over)} — Cash/Bank และ Card แยกกัน ไม่มีการโยกงบ` : '';
   renderMiniReports();
+  applyDashboardPreferences();
 }
 function transactionRow(t,actions=true) {
   const status=String(t.status||'ACTUAL').toUpperCase();
@@ -673,14 +847,15 @@ function renderWealth() {
   setText('wealthReconcileNote',metaNote);
   $('assetList').innerHTML=state.assets.map(a=>{
     const cat=ASSET_TYPES.find(x=>x.id===(a.category||'other'))||ASSET_TYPES.find(x=>x.id==='other');
-    return `<article class="simple-row"><span class="row-icon">${cat.icon}</span><span class="row-main"><b>${escapeHtml(a.name)}</b><small>${a.kind==='debt'?'หนี้สิน':cat.label}${a.asOfDate?` · As of ${escapeHtml(a.asOfDate)}`:''}</small></span><span class="row-value"><b class="${a.kind==='debt'?'negative':''}">${money(a.value)}</b><details class="row-action-menu"><summary>จัดการ</summary><span class="row-action-options"><button class="mini-link" data-edit-asset="${escapeHtml(a.id)}">แก้ไข</button><button class="mini-link danger-text" data-delete-asset="${escapeHtml(a.id)}">ลบ</button></span></details></span></article>`;
+    return `<article class="simple-row"><span class="row-icon">${cat.icon}</span><span class="row-main"><b>${escapeHtml(a.name)}</b><small>${a.kind==='debt'?'หนี้สิน':cat.label}${a.assetClass?` · ${escapeHtml(a.assetClass)}`:''}${a.units!==undefined&&a.units!==null&&a.units!==''?` · ${escapeHtml(Number(a.units).toLocaleString('en-US'))} ${escapeHtml(a.unitLabel||'หน่วย')}`:''}${a.valuationDate||a.asOfDate?` · ประเมิน ${escapeHtml(a.valuationDate||a.asOfDate)}`:''}${a.note?` · ${escapeHtml(a.note)}`:''}</small></span><span class="row-value"><b class="${a.kind==='debt'?'negative':''}">${money(a.value)}</b><details class="row-action-menu"><summary>จัดการ</summary><span class="row-action-options"><button class="mini-link" data-edit-asset="${escapeHtml(a.id)}">แก้ไข</button><button class="mini-link danger-text" data-delete-asset="${escapeHtml(a.id)}">ลบ</button></span></details></span></article>`;
   }).join('') || '<div class="empty">ยังไม่มีข้อมูล กด “เพิ่ม” เพื่อเริ่มบันทึก</div>';
   const groups=ASSET_TYPES.map(type=>({...type,value:state.assets.filter(a=>a.kind==='asset'&&(a.category||'other')===type.id).reduce((n,a)=>n+Number(a.value||0),0)})).filter(x=>x.value>0).sort((a,b)=>b.value-a.value);
   $('assetBreakdown').innerHTML=groups.map(g=>`<div class="simple-row"><span class="row-icon">${g.icon}</span><span class="row-main"><b>${escapeHtml(g.label)}</b><small>สัดส่วนสินทรัพย์</small></span><span class="row-value"><b>${money(g.value)}</b></span></div>`).join('') || '<div class="empty">เพิ่มสินทรัพย์เพื่อดูสัดส่วน</div>';
-  $('portfolioList').innerHTML=(state.portfolioHoldings||[]).map(h=>{
+  $('portfolioList').innerHTML=(state.portfolioHoldings||[]).filter(h=>{const asset=state.assets.find(a=>a.id===h.assetId);return asset?asset.kind==='asset'&&PORTFOLIO_CATEGORIES.includes(asset.category||'other'):PORTFOLIO_CATEGORIES.includes(h.category||'other')&&!h.retirementOnly;}).map(h=>{
     const asset=state.assets.find(a=>a.id===h.assetId),value=asset?Number(asset.value||0):Number(h.reportedValue||0);
-    const units=h.units!==null&&h.units!==undefined?`${Number(h.units).toLocaleString('en-US')} ${h.unitLabel||'หน่วย'}`:'จำนวนหน่วยไม่ได้ระบุ';
-    return `<article class="simple-row"><span class="row-icon">${h.category==='gold'?'🥇':h.category==='cash'?'🏦':'📈'}</span><span class="row-main"><b>${escapeHtml(h.name)}</b><small>${escapeHtml(h.assetClass||'สินทรัพย์')} · ${escapeHtml(units)} · ต้นทุนยังไม่ระบุ</small></span><span class="row-value"><b>${money(value)}</b><small>${escapeHtml(h.valuationDate||'')}</small></span></article>`;
+    const unitsValue=asset?.units??h.units,unitLabel=asset?.unitLabel||h.unitLabel||'หน่วย';
+    const units=unitsValue!==null&&unitsValue!==undefined&&unitsValue!==''?`${Number(unitsValue).toLocaleString('en-US')} ${unitLabel}`:'จำนวนหน่วยไม่ได้ระบุ';
+    return `<article class="simple-row"><span class="row-icon">${(asset?.category||h.category)==='gold'?'🥇':(asset?.category||h.category)==='cash'?'🏦':'📈'}</span><span class="row-main"><b>${escapeHtml(asset?.name||h.name)}</b><small>${escapeHtml(asset?.assetClass||h.assetClass||'สินทรัพย์')} · ${escapeHtml(units)} · ต้นทุนยังไม่ระบุ</small></span><span class="row-value"><b>${money(value)}</b><small>${escapeHtml(asset?.valuationDate||h.valuationDate||'')}</small></span></article>`;
   }).join('') || '<div class="empty">นำเข้าข้อมูล JARVIS Workbook เพื่อแสดงรายการพอร์ต</div>';
 }
 function monthsUntil(targetDate) {
@@ -724,6 +899,14 @@ function workbookActuals(month) {
   const tx=state.transactions.filter(t=>t.date?.slice(0,7)===month&&actual(t)&&visibleTransaction(t)&&['income','expense','saving'].includes(t.type));
   return {count:tx.length,income:round2(tx.filter(t=>t.type==='income').reduce((s,t)=>s+Number(t.amount||0),0)),expense:round2(tx.filter(t=>t.type==='expense').reduce((s,t)=>s+Number(t.amount||0),0)),saving:round2(tx.filter(t=>t.type==='saving').reduce((s,t)=>s+Number(t.amount||0),0))};
 }
+function recalculateMonthlyPlan(plan) {
+  plan.lines=safeArray(plan.lines).filter(isRecord).map(line=>({...line,id:String(line.id||uid()),name:String(line.name||'').trim(),amount:round2(line.amount),group:PLAN_GROUPS.includes(line.group)?line.group:'Variable expense'}));
+  plan.consumptionExpensePlan=round2(plan.lines.filter(x=>x.group!=='Savings / investment').reduce((sum,x)=>sum+Number(x.amount||0),0));
+  plan.investmentPlan=round2(plan.lines.filter(x=>x.group==='Savings / investment').reduce((sum,x)=>sum+Number(x.amount||0),0));
+  plan.totalOutflowPlan=round2(plan.consumptionExpensePlan+plan.investmentPlan);
+  plan.planSurplus=round2(Number(plan.incomePlan||0)-plan.totalOutflowPlan);
+  return plan;
+}
 function renderMonthlyPlan() {
   const selector=$('monthlyPlanMonth');if(!selector)return;
   const months=Object.keys(state.monthlyPlans||{}).sort();
@@ -731,23 +914,68 @@ function renderMonthlyPlan() {
   selector.innerHTML=months.map(m=>`<option value="${m}">${fmtMonth(m)}</option>`).join('')||'<option value="">ยังไม่มีแผน</option>';
   selector.value=months.includes(previousMonth)?previousMonth:(months[0]||'');
   const month=selector.value,plan=(state.monthlyPlans||{})[month];
-  if(!plan){$('monthlyPlanContent').innerHTML='<div class="empty">ยังไม่มีข้อมูลแผนรายเดือน กรุณานำเข้า Workbook ในหน้า Settings</div>';return;}
+  if(!plan){$('monthlyPlanContent').innerHTML='<div class="empty">ยังไม่มีข้อมูลแผนรายเดือน กรุณาตรวจสอบ Workbook ในหน้า Settings</div>';return;}
+  recalculateMonthlyPlan(plan);
   const actuals=workbookActuals(month),hasActual=actuals.count>0;
   const actualOutflow=round2(actuals.expense+actuals.saving),actualNet=round2(actuals.income-actualOutflow),outflowVariance=round2(actualOutflow-plan.totalOutflowPlan);
+  const fixed=plan.lines.filter(x=>x.group==='Fixed expense'),variable=plan.lines.filter(x=>x.group==='Variable expense'),saving=plan.lines.filter(x=>x.group==='Savings / investment');
+  const renderLines=(lines,group)=>lines.map(line=>{return `<article class="simple-row"><span class="row-icon">${group==='Savings / investment'?'📈':group==='Fixed expense'?'🧾':'🛒'}</span><span class="row-main"><b>${escapeHtml(line.name)}</b><small>${escapeHtml(line.group)}</small></span><span class="row-value"><b>${money(line.amount)}</b><span class="plan-line-actions"><button class="mini-link" data-edit-month-line="${escapeHtml(line.id)}" data-month="${month}">แก้ไข</button><button class="mini-link danger-text" data-delete-month-line="${escapeHtml(line.id)}" data-month="${month}">ลบ</button></span></span></article>`;}).join('')||'<div class="empty">ยังไม่มีรายการในกลุ่มนี้</div>';
   $('monthlyPlanContent').innerHTML=`
-    <div class="plan-source-note">ข้อมูลแผนจาก JARVIS Workbook · ${escapeHtml(month)} · ${hasActual?'มี Actual จาก STARK Transactions':'Workbook ต้นทางระบุ NO ACTUALS'} · Workbook มีแผน 2 จาก 12 เดือน</div>
-    <div class="plan-total-outflow"><span>ยอดเงินไหลออกตามแผนรวม (ค่าใช้จ่าย + ออม/ลงทุน)</span><b>${money(plan.totalOutflowPlan)}</b></div>
-    <div class="plan-actual-outflow"><div><small>เงินไหลออกจริง (ค่าใช้จ่าย + ออม/ลงทุน)</small><b>${hasActual?money(actualOutflow):'ไม่มีข้อมูล Actual'}</b></div><div><small>ส่วนต่างรายรับ − เงินไหลออกจริง</small><b class="${hasActual&&actualNet<0?'is-negative':'is-positive'}">${hasActual?money(actualNet):'—'}</b></div><div><small>Actual Outflow − Plan Outflow</small><b class="${hasActual&&outflowVariance>0?'is-negative':'is-positive'}">${hasActual?money(outflowVariance):'—'}</b></div></div>
-    <div class="financial-kpi-grid">
-      <article><small>รายรับตามแผน</small><b>${money(plan.incomePlan)}</b><span>${hasActual?`Actual ${money(actuals.income)}`:'Actual — ไม่มีข้อมูล'}</span></article>
-      <article><small>ค่าใช้จ่ายบริโภคตามแผน</small><b>${money(plan.consumptionExpensePlan)}</b><span>${hasActual?`Actual ${money(actuals.expense)}`:'Actual — ไม่มีข้อมูล'}</span></article>
-      <article><small>ออม / ลงทุนตามแผน</small><b>${money(plan.investmentPlan)}</b><span>${hasActual?`บันทึกออม/ลงทุน ${money(actuals.saving)}`:'Actual — ไม่มีข้อมูล'}</span></article>
-      <article class="${plan.planSurplus<0?'is-negative':'is-positive'}"><small>เงินเหลือตามแผน</small><b>${money(plan.planSurplus)}</b><span>รายรับ − ค่าใช้จ่าย − ออม/ลงทุน</span></article>
-    </div>
-    <div class="section-head"><div><h2>รายละเอียดแผนตาม Workbook</h2><p>การออมและลงทุนแสดงแยกจากค่าใช้จ่ายบริโภค</p></div></div>
-    <div class="simple-list">${plan.lines.map(line=>`<article class="simple-row"><span class="row-icon">${line.group==='Savings / investment'?'📈':line.group==='Fixed expense'?'🧾':'🛒'}</span><span class="row-main"><b>${escapeHtml(line.name)}</b><small>${escapeHtml(line.group)}</small></span><span class="row-value"><b>${money(line.amount)}</b></span></article>`).join('')}</div>
-    <div class="plan-reconciliation-note"><b>ขอบเขตข้อมูล</b><p>Actual ในหน้านี้อ่านจากธุรกรรม STARK ที่บันทึกจริงเท่านั้น ไม่ได้นำช่อง Cash Plan / Card Plan ใน Excel มานับเป็น Actual และไม่สร้างธุรกรรมย้อนหลังจากแผน</p></div>`;
+    <div class="plan-source-note">ข้อมูลแผนจาก JARVIS Workbook · ${escapeHtml(month)} · ${hasActual?'มี Actual จาก STARK Transactions':'ยังไม่มี Actual ที่บันทึกจริง'}</div>
+    <div class="plan-total-outflow"><span>เงินไหลออกตามแผนรวม</span><b>${money(plan.totalOutflowPlan)}</b></div>
+    <div class="plan-quick-summary"><div><small>รายรับตามแผน</small><b>${money(plan.incomePlan)}</b><button class="mini-link" data-edit-month-income="${month}">แก้ไขรายรับ</button></div><div><small>เงินเหลือตามแผน</small><b class="${plan.planSurplus<0?'is-negative':'is-positive'}">${money(plan.planSurplus)}</b></div></div>
+    <details class="plan-expand-card"><summary><span>ดูผลจริงเทียบแผน</span><span class="plan-summary-hint">${hasActual?'มีข้อมูล Actual':'ยังไม่มี Actual'}　⌄</span></summary><div class="plan-actual-outflow"><div><small>เงินไหลออกจริง</small><b>${hasActual?money(actualOutflow):'—'}</b></div><div><small>รายรับจริง − เงินไหลออกจริง</small><b class="${hasActual&&actualNet<0?'is-negative':'is-positive'}">${hasActual?money(actualNet):'—'}</b></div><div><small>Actual − Plan</small><b class="${hasActual&&outflowVariance>0?'is-negative':'is-positive'}">${hasActual?money(outflowVariance):'—'}</b></div></div><div class="financial-kpi-grid"><article><small>รายรับตามแผน</small><b>${money(plan.incomePlan)}</b><span>${hasActual?`Actual ${money(actuals.income)}`:'Actual — ไม่มีข้อมูล'}</span></article><article><small>ค่าใช้จ่ายบริโภคตามแผน</small><b>${money(plan.consumptionExpensePlan)}</b><span>${hasActual?`Actual ${money(actuals.expense)}`:'Actual — ไม่มีข้อมูล'}</span></article><article><small>ออม / ลงทุนตามแผน</small><b>${money(plan.investmentPlan)}</b><span>${hasActual?`Actual ${money(actuals.saving)}`:'Actual — ไม่มีข้อมูล'}</span></article><article class="${plan.planSurplus<0?'is-negative':'is-positive'}"><small>เงินเหลือตามแผน</small><b>${money(plan.planSurplus)}</b><span>รายรับ − ค่าใช้จ่าย − ออม/ลงทุน</span></article></div></details>
+    <section class="plan-lines-section"><div class="section-head"><div><h2>รายละเอียดแผนรายเดือน</h2><p>แตะแก้ไขรายการเพื่อปรับข้อมูลและคำนวณยอดใหม่</p></div><button class="primary-btn compact" id="addMonthPlanLineBtn">＋ เพิ่มรายการ</button></div>
+    <details class="plan-expand-card" open><summary><span>ค่าใช้จ่ายประจำ</span><b>${money(fixed.reduce((a,x)=>a+x.amount,0))}　⌄</b></summary><div class="simple-list">${renderLines(fixed,'Fixed expense')}</div></details>
+    <details class="plan-expand-card"><summary><span>ค่าใช้จ่ายผันแปร</span><b>${money(variable.reduce((a,x)=>a+x.amount,0))}　⌄</b></summary><div class="simple-list">${renderLines(variable,'Variable expense')}</div></details>
+    <details class="plan-expand-card"><summary><span>ออม / ลงทุน</span><b>${money(saving.reduce((a,x)=>a+x.amount,0))}　⌄</b></summary><div class="simple-list">${renderLines(saving,'Savings / investment')}</div></details></section>
+    <div class="plan-reconciliation-note"><b>วิธีอ่านตัวเลข</b><p>Actual คือธุรกรรมที่บันทึกจริงใน STARK เท่านั้น ส่วน Plan คือวงเงินที่ตั้งไว้ การแก้ไขแผนจะไม่สร้างธุรกรรม Actual และไม่เปลี่ยนยอดเงินในบัญชีหรือพอร์ตโดยอัตโนมัติ</p></div>`;
 }
+function openMonthlyPlanMonthDialog() {
+  const months=Object.keys(state.monthlyPlans||{}).sort();
+  const source=$('copyMonthlyPlanFrom');
+  source.innerHTML='<option value="">เริ่มแผนเปล่า</option>'+months.map(m=>`<option value="${m}">${fmtMonth(m)}</option>`).join('');
+  const next=months.length?(()=>{const [y,m]=months[months.length-1].split('-').map(Number);return m===12?`${y+1}-01`:`${y}-${String(m+1).padStart(2,'0')}`;})():monthToday();
+  $('newMonthlyPlanMonth').value=next;
+  source.value=$('monthlyPlanMonth').value||months[months.length-1]||'';
+  openDialog('monthlyPlanMonthDialog');
+}
+function createMonthlyPlanMonth(e) {
+  e.preventDefault();
+  const month=$('newMonthlyPlanMonth').value,sourceMonth=$('copyMonthlyPlanFrom').value;
+  if(!validMonth(month)){notify('กรุณาเลือกเดือนให้ถูกต้อง');return;}
+  if(state.monthlyPlans[month]){notify('เดือนนี้มีแผนอยู่แล้ว เลือกเดือนอื่นหรือแก้ไขแผนเดิม');return;}
+  const previousState=JSON.stringify(state),source=sourceMonth?state.monthlyPlans[sourceMonth]:null;
+  const plan=source?JSON.parse(JSON.stringify(source)):{month,incomePlan:0,lines:[]};
+  plan.month=month;plan.lines=safeArray(plan.lines).map(x=>({...x,id:uid()}));
+  if(!source)plan.incomePlan=0;
+  recalculateMonthlyPlan(plan);state.monthlyPlans[month]=plan;
+  if(saveState()){selectedMonth=month;$('monthPick').value=month;$('budgetMonth').value=month;syncMonthPickerLabels(month);closeDialog('monthlyPlanMonthDialog');renderAll();switchPage('monthlyPlanPage');notify(source?`สร้างแผน ${fmtMonth(month)} จาก ${fmtMonth(sourceMonth)} แล้ว`:`สร้างแผน ${fmtMonth(month)} แล้ว`);}else{state=JSON.parse(previousState);renderAll();}
+}
+function deleteMonthlyPlanMonth() {
+  const month=$('monthlyPlanMonth').value;if(!month||!state.monthlyPlans[month])return;
+  if(!confirm(`ลบเฉพาะแผนรายเดือน ${fmtMonth(month)} หรือไม่? ธุรกรรมจริงและงบประมาณ STARK จะไม่ถูกลบ`))return;
+  const previousState=JSON.stringify(state);delete state.monthlyPlans[month];
+  if(saveState()){renderAll();notify('ลบแผนรายเดือนแล้ว โดยไม่ลบธุรกรรมจริง');}else{state=JSON.parse(previousState);renderAll();}
+}
+
+function openMonthlyPlanLine(lineId=null) {
+  const month=$('monthlyPlanMonth').value,plan=state.monthlyPlans?.[month];if(!plan)return;
+  const incomeEdit=lineId==='income',line=lineId===null||incomeEdit?null:plan.lines.find(x=>x.id===lineId);
+  $('monthLineMonth').value=month;$('monthLineIndex').value=incomeEdit?'income':line?.id||'';
+  $('monthLineName').value=incomeEdit?'รายรับตามแผน':line?.name||'';$('monthLineAmount').value=incomeEdit?plan.incomePlan:line?.amount??'';$('monthLineGroup').value=line?.group||'Fixed expense';$('monthLineName').readOnly=incomeEdit;$('monthLineGroupLabel').hidden=incomeEdit;
+  $('monthLineDialogTitle').textContent=incomeEdit?'แก้ไขรายรับตามแผน':line?'แก้ไขรายละเอียดแผน':'เพิ่มรายการในแผน';openDialog('monthLineDialog');
+}
+function saveMonthlyPlanLine(e) {
+  e.preventDefault();const month=$('monthLineMonth').value,plan=state.monthlyPlans?.[month],rawId=$('monthLineIndex').value,id=rawId==='income'?'income':rawId||null;
+  const name=$('monthLineName').value.trim(),amount=Number($('monthLineAmount').value),group=$('monthLineGroup').value;
+  if(!plan||!Number.isFinite(amount)||amount<0||(id!=='income'&&!name)|| (id!=='income'&&!PLAN_GROUPS.includes(group))){notify('กรุณาตรวจสอบชื่อ ประเภท และจำนวนเงิน');return;}
+  const previousState=JSON.stringify(state);const line={id:id||uid(),name,amount:round2(amount),group};
+  if(id==='income')plan.incomePlan=round2(amount);else if(id===null)plan.lines.push(line);else {const index=plan.lines.findIndex(x=>x.id===id);if(index>=0)plan.lines[index]=line;else return notify('ไม่พบรายการที่ต้องการแก้ไข');}
+  recalculateMonthlyPlan(plan);
+  if(saveState()){closeDialog('monthLineDialog');renderMonthlyPlan();notify('บันทึกแผนและคำนวณยอดรวมใหม่แล้ว');}else{state=JSON.parse(previousState);renderMonthlyPlan();}
+}
+
 function renderGoals() {
   const list=$('goalsList');if(!list)return;
   const goals=Array.isArray(state.goals)?state.goals:[];
@@ -785,40 +1013,58 @@ function openWorkbookImport() {
   setText('workbookPreviewAssets',`${JARVIS_WORKBOOK_SEED.assets.length} รายการ · ฿${JARVIS_WORKBOOK_SEED.assets.reduce((s,x)=>s+x.value,0).toLocaleString('en-US')}`);
   setText('workbookPreviewPlans',`${Object.keys(JARVIS_WORKBOOK_SEED.monthlyPlans).length} เดือนมีแผน · Jan / Feb 2027`);
   setText('workbookPreviewGoals',`${JARVIS_WORKBOOK_SEED.goals.length} เป้าหมาย · รวม ฿${JARVIS_WORKBOOK_SEED.goals.reduce((s,x)=>s+x.targetAmount,0).toLocaleString('en-US')}`);
-  $('confirmWorkbookImportBtn').disabled=imported;
-  $('confirmWorkbookImportBtn').textContent=imported?'นำเข้าชุดนี้แล้ว':'นำเข้าข้อมูลชุดนี้';
+  $('confirmWorkbookImportBtn').disabled=false;
+  $('confirmWorkbookImportBtn').textContent=imported?'ตรวจสอบ / เติมข้อมูลที่ยังขาด':'นำเข้าข้อมูลชุดนี้';
+  setText('workbookImportStatus',imported?'เคยนำเข้าแล้ว · สามารถตรวจสอบและเติมรายการที่ยังไม่มีได้ โดยไม่เขียนทับมูลค่าเดิม':'ยังไม่ได้เชื่อมข้อมูลจาก Workbook');
   openDialog('workbookImportDialog');
 }
 function importWorkbookSeed() {
-  if(state.workbookImportHistory.some(x=>x.sourceId===JARVIS_WORKBOOK_SEED.sourceId))return {ok:false,message:'Workbook ชุดนี้ถูกนำเข้าแล้ว ป้องกันข้อมูลซ้ำ'};
+  const alreadyImported=state.workbookImportHistory.some(x=>x.sourceId===JARVIS_WORKBOOK_SEED.sourceId);
   const previousState=JSON.stringify(state),stats={assetsAdded:0,assetsLinked:0,holdingsAdded:0,goalsAdded:0,monthlyPlansAdded:0,retirementImported:false};
   for(const item of JARVIS_WORKBOOK_SEED.assets){
     const existing=state.assets.find(a=>a.kind==='asset'&&String(a.name||'').trim().toLocaleLowerCase()===item.name.toLocaleLowerCase());
     let asset=existing;
-    if(!asset){asset={id:uid(),kind:'asset',name:item.name,category:item.category,value:item.value,asOfDate:item.valuationDate,source:JARVIS_WORKBOOK_SEED.sourceId};state.assets.push(asset);stats.assetsAdded++;}
+    if(!asset){asset={id:uid(),kind:'asset',name:item.name,category:item.category,value:item.value,assetClass:item.assetClass,units:item.units,unitLabel:item.unitLabel,valuationDate:item.valuationDate,asOfDate:item.valuationDate,source:JARVIS_WORKBOOK_SEED.sourceId};state.assets.push(asset);stats.assetsAdded++;}
     else stats.assetsLinked++;
-    if(!item.retirementOnly&&!state.portfolioHoldings.some(h=>String(h.name||'').toLocaleLowerCase()===item.name.toLocaleLowerCase())){
-      state.portfolioHoldings.push({id:uid(),name:item.name,assetId:asset.id,category:item.category,assetClass:item.assetClass,units:item.units,unitLabel:item.unitLabel,reportedValue:item.value,valuationDate:item.valuationDate,retirementOnly:!!item.retirementOnly,source:JARVIS_WORKBOOK_SEED.sourceId});
-      stats.holdingsAdded++;
+    if(!item.retirementOnly){
+      const before=state.portfolioHoldings.length;syncPortfolioHoldingForAsset(asset);
+      if(state.portfolioHoldings.length>before)stats.holdingsAdded++;
     }
   }
   for(const goal of JARVIS_WORKBOOK_SEED.goals){
     if(!state.goals.some(g=>String(g.name||'').trim().toLocaleLowerCase()===goal.name.toLocaleLowerCase())){state.goals.push({...goal,id:uid(),source:JARVIS_WORKBOOK_SEED.sourceId});stats.goalsAdded++;}
   }
-  for(const [month,plan] of Object.entries(JARVIS_WORKBOOK_SEED.monthlyPlans)){if(!state.monthlyPlans[month]){state.monthlyPlans[month]=JSON.parse(JSON.stringify(plan));stats.monthlyPlansAdded++;}}
+  for(const [month,sourcePlan] of Object.entries(JARVIS_WORKBOOK_SEED.monthlyPlans)){if(!state.monthlyPlans[month]){const plan=JSON.parse(JSON.stringify(sourcePlan));plan.month=month;plan.lines=safeArray(plan.lines).map(line=>({...line,id:uid()}));recalculateMonthlyPlan(plan);state.monthlyPlans[month]=plan;stats.monthlyPlansAdded++;}}
   if(!state.retirementAssumptions){state.retirementAssumptions={...JARVIS_WORKBOOK_SEED.retirement};stats.retirementImported=true;}
   state.workbookMeta={sourceId:JARVIS_WORKBOOK_SEED.sourceId,asOfDate:JARVIS_WORKBOOK_SEED.asOfDate,importedAt:new Date().toISOString(),reconciliation:{...JARVIS_WORKBOOK_SEED.reconciliation},notes:['Actual entries in source workbook are empty; no transactions were imported.','Workbook debt value 0 is unverified and must be reconciled.','Opening cash and card debt values 0 are unverified.','Cost basis is blank; investment P/L and return are not calculated.']};
-  state.workbookImportHistory.push({id:uid(),sourceId:JARVIS_WORKBOOK_SEED.sourceId,importedAt:new Date().toISOString(),...stats});
+  if(!alreadyImported||stats.assetsAdded>0||stats.holdingsAdded>0||stats.goalsAdded>0||stats.monthlyPlansAdded>0||stats.retirementImported)state.workbookImportHistory.push({id:uid(),sourceId:JARVIS_WORKBOOK_SEED.sourceId,importedAt:new Date().toISOString(),...stats,mode:alreadyImported?'fill-missing':'initial'});
   if(!saveState()){state=JSON.parse(previousState);return {ok:false,message:'บันทึกข้อมูลไม่สำเร็จ ระบบคืนข้อมูลก่อนนำเข้าแล้ว'};}
-  return {ok:true,stats};
+  return {ok:true,stats,alreadyImported};
+}
+function parseCsvRows(text) {
+  const rows=[];let row=[],field='',quoted=false;
+  for(let i=0;i<text.length;i++){const ch=text[i],next=text[i+1];if(ch==='"'&&quoted&&next==='"'){field+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===','&&!quoted){row.push(field);field='';}else if((ch==='\n'||ch==='\r')&&!quoted){if(ch==='\r'&&next==='\n')i++;row.push(field);if(row.some(v=>String(v).trim()!==''))rows.push(row);row=[];field='';}else field+=ch;}
+  row.push(field);if(row.some(v=>String(v).trim()!==''))rows.push(row);return rows;
+}
+function importMonthlyPlanCsv(text) {
+  const rows=parseCsvRows(String(text||'').replace(/^\uFEFF/,''));if(rows.length<2)throw new Error('ไฟล์ CSV ไม่มีข้อมูลรายการ');
+  const headers=rows[0].map(x=>String(x).trim());const col=name=>headers.findIndex(h=>h.toLowerCase()===name.toLowerCase());
+  const required=['month','incomePlan','name','amount','group'];const indexes=required.map(col);if(indexes.some(i=>i<0))throw new Error('หัวตารางต้องมี month,incomePlan,name,amount,group');
+  const grouped={};rows.slice(1).forEach((r,i)=>{const get=k=>String(r[indexes[required.indexOf(k)]]??'').trim();const month=get('month'),income=Number(get('incomePlan')),name=get('name'),amount=Number(get('amount')),group=get('group');if(!validMonth(month)||!Number.isFinite(income)||income<0||!name||!Number.isFinite(amount)||amount<0||!['Fixed expense','Variable expense','Savings / investment'].includes(group))throw new Error(`ข้อมูลแถว ${i+2} ไม่ถูกต้อง`);if(!grouped[month])grouped[month]={month,incomePlan:income,lines:[]};if(grouped[month].incomePlan!==income)throw new Error(`รายรับตามแผนของเดือน ${month} ต้องตรงกันทุกแถว`);grouped[month].lines.push({id:uid(),name,amount:round2(amount),group});});
+  const months=Object.keys(grouped);if(!months.length)throw new Error('ไม่พบแถวข้อมูลที่นำเข้าได้');
+  const overwrite=months.some(m=>state.monthlyPlans[m]);if(overwrite&&!confirm(`พบแผนเดิม ${months.filter(m=>state.monthlyPlans[m]).join(', ')} ต้องการแทนที่แผนรายเดือนเหล่านี้หรือไม่?`))return {cancelled:true};
+  const previousState=JSON.stringify(state);months.forEach(m=>{const plan=grouped[m];recalculateMonthlyPlan(plan);state.monthlyPlans[m]=plan;});
+  if(!saveState()){state=JSON.parse(previousState);throw new Error('บันทึกไม่สำเร็จ ระบบคืนข้อมูลก่อนนำเข้าแล้ว');}
+  return {months};
 }
 function renderSettings() {
   setText('storageInfo',`STARK V4 · Schema ${SCHEMA} · ${state.transactions.length} ธุรกรรม · ${state.plannedExpenses.length} แผน · ${state.assets.length} สินทรัพย์/หนี้สิน · ${state.budgetTemplates.length} หมวด Template`);
   const importHistory=Array.isArray(state.workbookImportHistory)?state.workbookImportHistory:[];
   const imported=importHistory.some(x=>x.sourceId===JARVIS_WORKBOOK_SEED.sourceId);
   setText('workbookImportStatus',imported?`นำเข้าแล้วเมื่อ ${new Date(importHistory.find(x=>x.sourceId===JARVIS_WORKBOOK_SEED.sourceId).importedAt).toLocaleString('th-TH')} · ไม่เขียนทับข้อมูลเดิม`:state.workbookMeta?'มีข้อมูล Workbook บางส่วนในระบบ':'ยังไม่ได้เชื่อมข้อมูลจาก Workbook');
-  $('openWorkbookImportBtn').disabled=imported;
+  $('openWorkbookImportBtn').disabled=false;$('openWorkbookImportBtn').textContent=imported?'ดูข้อมูล Workbook ที่นำเข้าแล้ว':'ตรวจสอบและนำเข้า Workbook';
   const entries=[...state.savingsLedger].sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,12);
+  renderModelIntegrity();
   $('savingsLedgerList').innerHTML=entries.map(x=>`<div class="simple-row"><span class="row-icon">${x.amount<0?'↩️':'💰'}</span><span class="row-main"><b>${escapeHtml(x.categoryName||'หมวดงบ')}</b><small>${escapeHtml(fmtMonth(x.month))} · ${(x.channel||'cash')==='card'?'Credit Card':'Cash / Bank'} · ${x.kind==='adjustment'?'ปรับยอด':'ยอดส่วนเกิน'} · ${new Date(x.createdAt).toLocaleDateString('th-TH')}</small></span><span class="row-value"><b class="${x.amount<0?'negative':'positive'}">${x.amount<0?'-':''}${money(Math.abs(x.amount))}</b></span></div>`).join('')||'<div class="empty">ยังไม่มีรายการ Savings Ledger</div>';
 }
 function renderAll() { renderHome();renderTransactions();renderBudget();renderWealth();renderMonthlyPlan();renderGoals();renderRetirement();renderSettings(); }
@@ -929,7 +1175,7 @@ function openPlan(plan=null) {
 }
 function openAsset(asset=null) {
   $('assetForm').reset();$('assetId').value=asset?.id||'';$('assetDialogTitle').textContent=asset?'แก้ไขข้อมูล':'เพิ่มสินทรัพย์ / หนี้สิน';
-  $('assetKind').value=asset?.kind||'asset';$('assetCategory').value=asset?.category||'cash';$('assetName').value=asset?.name||'';$('assetValue').value=asset?.value??'';openDialog('assetDialog');
+  $('assetKind').value=asset?.kind||'asset';$('assetCategory').value=asset?.category||'cash';$('assetName').value=asset?.name||'';$('assetValue').value=asset?.value??'';$('assetClass').value=asset?.assetClass||'';$('assetUnits').value=asset?.units??'';$('assetUnitLabel').value=asset?.unitLabel||'';$('assetValuationDate').value=asset?.valuationDate||asset?.asOfDate||'';$('assetNote').value=asset?.note||'';openDialog('assetDialog');
 }
 function openTemplateManager() {
   const rows=state.budgetTemplates.filter(t=>t.active!==false);
@@ -972,7 +1218,7 @@ function closeMonth() {
 }
 function formatStorageBackup() {
   const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
-  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`STARK-4.0.0-Backup-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notify('ดาวน์โหลด Backup แล้ว');
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`STARK-4.1.0-Backup-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notify('ดาวน์โหลด Backup แล้ว');
 }
 function validateBackup(x) {
   const fail=message=>{throw new Error(message);};
@@ -998,9 +1244,17 @@ function validateBackup(x) {
   for(const key of ['monthlyBudgets','monthlyClosings','monthlyPlans'])if(!hasObject(key))fail(`ข้อมูล ${key} ต้องเป็น Object`);
   if(x.workbookMeta!==undefined&&x.workbookMeta!==null&&!isRecord(x.workbookMeta))fail('ข้อมูล Workbook Meta ไม่ถูกต้อง');
   if(x.retirementAssumptions!==undefined&&x.retirementAssumptions!==null&&!isRecord(x.retirementAssumptions))fail('ข้อมูล Retirement Assumptions ไม่ถูกต้อง');
-  for(const goal of safeArray(x.goals))if(!isRecord(goal)||(goal.targetAmount!==undefined&&!validAmount(goal.targetAmount,true))||(goal.savedAmount!==undefined&&!validAmount(goal.savedAmount,true)))fail('ข้อมูล Goals ไม่ถูกต้อง');
-  for(const holding of safeArray(x.portfolioHoldings))if(!isRecord(holding)||!String(holding.name||'').trim())fail('ข้อมูล Portfolio Holding ไม่ถูกต้อง');
-  for(const [month,plan] of Object.entries(x.monthlyPlans||{}))if(!validMonth(month)||!isRecord(plan)||!Array.isArray(plan.lines))fail(`ข้อมูล Monthly Plan เดือน ${month} ไม่ถูกต้อง`);
+  if(x.uiPreferences!==undefined&&!isRecord(x.uiPreferences))fail('ข้อมูล Dashboard Preferences ไม่ถูกต้อง');
+  if(isRecord(x.uiPreferences?.dashboard)){if(x.uiPreferences.dashboard.preset!==undefined&&!['simple','full','wealth','custom'].includes(x.uiPreferences.dashboard.preset))fail('Dashboard preset ไม่ถูกต้อง');for(const key of ['visible','collapsed'])if(x.uiPreferences.dashboard[key]!==undefined&&!isRecord(x.uiPreferences.dashboard[key]))fail(`Dashboard ${key} ต้องเป็น Object`);for(const [key,value] of Object.entries(x.uiPreferences.dashboard.visible||{}))if(typeof value!=='boolean')fail(`Dashboard visibility ${key} ต้องเป็น Boolean`);for(const [key,value] of Object.entries(x.uiPreferences.dashboard.collapsed||{}))if(typeof value!=='boolean')fail(`Dashboard collapsed ${key} ต้องเป็น Boolean`);}
+  checkIds(safeArray(x.goals),'เป้าหมาย');
+  for(const goal of safeArray(x.goals)){if(!isRecord(goal)||!String(goal.name||'').trim()||!validAmount(goal.targetAmount,false)||(goal.savedAmount!==undefined&&!validAmount(goal.savedAmount,true))||(goal.monthlyContribution!==undefined&&goal.monthlyContribution!==null&&!validAmount(goal.monthlyContribution,true))||(goal.targetDate&& !validDate(goal.targetDate)))fail('ข้อมูล Goals ไม่ถูกต้อง');}
+  checkIds(safeArray(x.portfolioHoldings),'Portfolio Holding');
+  for(const holding of safeArray(x.portfolioHoldings))if(!isRecord(holding)||!String(holding.name||'').trim()||(holding.reportedValue!==undefined&&!validAmount(holding.reportedValue,true))||(holding.category!==undefined&&!PORTFOLIO_CATEGORIES.includes(holding.category)&&holding.category!=='retirement'))fail('ข้อมูล Portfolio Holding ไม่ถูกต้อง');
+  for(const [month,plan] of Object.entries(x.monthlyPlans||{})){
+    if(!validMonth(month)||!isRecord(plan)||!Array.isArray(plan.lines)|| (plan.month!==undefined&&plan.month!==month) || (plan.incomePlan!==undefined&&!validAmount(plan.incomePlan,true)))fail(`ข้อมูล Monthly Plan เดือน ${month} ไม่ถูกต้อง`);
+    const lineIds=new Set();for(const line of plan.lines){if(!isRecord(line)||!String(line.name||'').trim()||!validAmount(line.amount,true)||!PLAN_GROUPS.includes(line.group))fail(`รายการใน Monthly Plan ${month} ไม่ถูกต้อง`);if(line.id){if(lineIds.has(String(line.id)))fail(`Monthly Plan ${month} มีรหัสรายการซ้ำ`);lineIds.add(String(line.id));}}
+  }
+  if(x.retirementAssumptions&&!validateRetirementAssumptions(x.retirementAssumptions).valid)fail(`Retirement Assumptions ไม่ถูกต้อง: ${validateRetirementAssumptions(x.retirementAssumptions).message}`);
   const txTypes=new Set(['income','expense','payment','saving','transfer']);
   const statuses=new Set(['ACTUAL','PENDING','TEST','VOID']);
   checkIds(x.transactions,'ธุรกรรม',Number(x.schemaVersion)>=5);
@@ -1012,8 +1266,9 @@ function validateBackup(x) {
   }
   checkIds(x.assets,'สินทรัพย์');
   for(const a of x.assets){
-    if(a.name!==undefined&&typeof a.name!=='string')fail('ชื่อสินทรัพย์ไม่ถูกต้อง');
+    if(typeof a.name!=='string'||!a.name.trim())fail('ชื่อสินทรัพย์ / หนี้สินต้องไม่ว่าง');
     if(a.kind!==undefined&&!['asset','debt'].includes(a.kind))fail(`ประเภทสินทรัพย์ ${a.name||''} ไม่ถูกต้อง`);
+    if(a.category!==undefined&&!ASSET_TYPES.some(t=>t.id===a.category))fail(`หมวดสินทรัพย์ ${a.name||''} ไม่ถูกต้อง`);
     if(a.value!==undefined&&!validAmount(a.value,true))fail(`มูลค่าสินทรัพย์ ${a.name||''} ไม่ถูกต้อง`);
   }
   const plans=safeArray(x.plannedExpenses);checkIds(plans,'Planned Expense');
@@ -1023,6 +1278,9 @@ function validateBackup(x) {
     if(p.repeat!==undefined&&!['once','monthly','yearly'].includes(p.repeat))fail(`รูปแบบการเกิดซ้ำของ Planned Expense ${p.name} ไม่ถูกต้อง`);
     if(p.until!==undefined&&p.until!==''&&(!validDate(p.until)||p.until<p.date))fail(`วันสิ้นสุดของ Planned Expense ${p.name} ไม่ถูกต้อง`);
     if(p.status!==undefined&&!['active','cancelled'].includes(p.status))fail(`สถานะ Planned Expense ${p.name} ไม่ถูกต้อง`);
+    if(p.planGroupStart!==undefined&&p.planGroupStart!==''&&!validDate(p.planGroupStart))fail(`วันเริ่มต้นกลุ่ม Planned ${p.name} ไม่ถูกต้อง`);
+    if(p.planGroupEnd!==undefined&&p.planGroupEnd!==''&&!validDate(p.planGroupEnd))fail(`วันสิ้นสุดกลุ่ม Planned ${p.name} ไม่ถูกต้อง`);
+    if(p.planGroupFrequency!==undefined&&!['daily','weekdays','weekends','custom'].includes(p.planGroupFrequency))fail(`ความถี่กลุ่ม Planned ${p.name} ไม่ถูกต้อง`);
   }
   if(x.completedSchedules!==undefined){
     const seenSchedules=new Set();
@@ -1068,6 +1326,7 @@ function validateBackup(x) {
     if(closing.month!==undefined&&closing.month!==month)fail(`เดือนภายใน Monthly Closing ไม่ตรงกับ Key: ${month}`);
     if(closing.status!==undefined&&closing.status!=='closed')fail(`สถานะ Monthly Closing เดือน ${month} ไม่ถูกต้อง`);
     if(closing.transferAmount!==undefined&&!validAmount(closing.transferAmount,true,true))fail(`ยอดปิดเดือน ${month} ไม่ถูกต้อง`);
+    if(closing.plannedReserve!==undefined&&!validAmount(closing.plannedReserve,true,true))fail(`ยอด Planned Reserve ${month} ไม่ถูกต้อง`);
   }
   return true;
 }
@@ -1095,6 +1354,22 @@ function saveTransaction(oldItem=null,keepOpen=false) {
 
 function bindEvents() {
   document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>switchPage(b.dataset.page)));
+  document.querySelectorAll('[data-dashboard-toggle]').forEach(input=>input.addEventListener('change',()=>{
+    const key=input.dataset.dashboardToggle,prefs=dashboardPreferences(),previous=prefs.visible[key],previousPreset=prefs.preset;prefs.visible[key]=input.checked;prefs.preset='custom';
+    if(!saveState()){if(previous===undefined)delete prefs.visible[key];else prefs.visible[key]=previous;prefs.preset=previousPreset;input.checked=previous!==false;}
+    applyDashboardPreferences();
+  }));
+  document.querySelectorAll('[data-dashboard-collapse]').forEach(el=>el.addEventListener('toggle',()=>saveDashboardCollapseState(el.dataset.dashboardCollapse,el.open,el)));
+  $('dashboardExpandAllBtn').addEventListener('click',()=>{
+    const prefs=dashboardPreferences(),previous=JSON.stringify(prefs.collapsed);document.querySelectorAll('[data-dashboard-collapse]').forEach(el=>{el.open=true;prefs.collapsed[el.dataset.dashboardCollapse]=false;});
+    if(!saveState()){prefs.collapsed=JSON.parse(previous);applyDashboardPreferences();}
+  });
+  $('dashboardCollapseAllBtn').addEventListener('click',()=>{
+    const prefs=dashboardPreferences(),previous=JSON.stringify(prefs.collapsed);document.querySelectorAll('[data-dashboard-collapse]').forEach(el=>{el.open=false;prefs.collapsed[el.dataset.dashboardCollapse]=true;});
+    if(!saveState()){prefs.collapsed=JSON.parse(previous);applyDashboardPreferences();}
+  });
+  $('dashboardResetBtn').addEventListener('click',()=>{if(applyDashboardPreset('simple'))notify('คืนค่ามุมมอง Dashboard แบบกระชับแล้ว');});
+  document.querySelectorAll('[data-dashboard-preset]').forEach(button=>button.addEventListener('click',()=>{if(applyDashboardPreset(button.dataset.dashboardPreset))notify(`เปลี่ยนมุมมอง Dashboard เป็น ${button.textContent.trim()} แล้ว`);}));
   document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>switchPage(b.dataset.go)));
   $('monthPick').addEventListener('change',e=>selectMonth(e.target.value));
   $('budgetMonth').addEventListener('change',e=>selectMonth(e.target.value));
@@ -1196,10 +1471,12 @@ function bindEvents() {
   });
   $('addAssetBtn').addEventListener('click',()=>openAsset());
   $('assetForm').addEventListener('submit',e=>{
-    e.preventDefault();const id=$('assetId').value,kind=$('assetKind').value,category=$('assetCategory').value,name=$('assetName').value.trim(),value=Number($('assetValue').value);
-    if(!name||!Number.isFinite(value)||value<0){notify('กรุณาตรวจสอบข้อมูลสินทรัพย์');return;}
+    e.preventDefault();const id=$('assetId').value,kind=$('assetKind').value,category=$('assetCategory').value,name=$('assetName').value.trim(),value=Number($('assetValue').value),unitsRaw=$('assetUnits').value,units=unitsRaw===''?null:Number(unitsRaw),valuationDate=$('assetValuationDate').value;
+    if(!name||!Number.isFinite(value)||value<0||(unitsRaw!==''&&(!Number.isFinite(units)||units<0))||(valuationDate&&!validDate(valuationDate))){notify('กรุณาตรวจสอบชื่อ มูลค่า จำนวนหน่วย และวันที่ประเมิน');return;}
+    const duplicate=state.assets.find(a=>a.id!==id&&a.kind===kind&&categoryKey(a.name)===categoryKey(name));
+    if(duplicate&&!confirm(`มีรายการประเภทเดียวกันชื่อ “${duplicate.name}” อยู่แล้ว อาจทำให้มูลค่าสินทรัพย์ซ้ำ ต้องการบันทึกเป็นอีกรายการหรือไม่?`))return;
     const previousState=JSON.stringify(state);
-    const existing=id?state.assets.find(x=>x.id===id):null;const item={...(existing||{}),id:id||uid(),kind,category,name,value};if(id){const idx=state.assets.findIndex(x=>x.id===id);if(idx>=0)state.assets[idx]=item;}else state.assets.push(item);
+    const existing=id?state.assets.find(x=>x.id===id):null;const item={...(existing||{}),id:id||uid(),kind,category,name,value,assetClass:$('assetClass').value.trim(),units,unitLabel:$('assetUnitLabel').value.trim(),valuationDate,note:$('assetNote').value.trim()};if(id){const idx=state.assets.findIndex(x=>x.id===id);if(idx>=0)state.assets[idx]=item;}else state.assets.push(item);syncPortfolioHoldingForAsset(item);
     if(saveState()){closeDialog('assetDialog');renderAll();notify('บันทึกข้อมูลแล้ว');}else{state=JSON.parse(previousState);renderAll();}
   });
   $('assetList').addEventListener('click',e=>{
@@ -1213,6 +1490,9 @@ function bindEvents() {
   $('homeRecent').addEventListener('click',handleTransactionActions);
   $('searchInput').addEventListener('input',renderTransactions);$('typeFilter').addEventListener('change',renderTransactions);$('showVoidedTransactions').addEventListener('change',renderTransactions);
   $('monthlyPlanMonth').addEventListener('change',renderMonthlyPlan);
+  $('addMonthlyPlanMonthBtn').addEventListener('click',openMonthlyPlanMonthDialog);
+  $('copyMonthlyPlanMonthBtn').addEventListener('click',openMonthlyPlanMonthDialog);
+  $('monthlyPlanMonthForm').addEventListener('submit',createMonthlyPlanMonth);
   $('addGoalBtn').addEventListener('click',()=>openGoal());
   $('goalForm').addEventListener('submit',e=>{
     e.preventDefault();const id=$('goalId').value,name=$('goalName').value.trim(),target=Number($('goalTargetAmount').value),saved=Number($('goalSavedAmount').value||0),targetDate=$('goalTargetDate').value,monthlyRaw=$('goalMonthlyContribution').value,monthly=monthlyRaw===''?null:Number(monthlyRaw),fundingSource=$('goalFundingSource').value.trim()||'Not assigned';
@@ -1245,8 +1525,11 @@ function bindEvents() {
     if(saveState()){renderRetirement();notify('บันทึกสมมติฐานการเกษียณแล้ว');}else{state=JSON.parse(previousState);renderRetirement();}
   });
   $('openWorkbookImportBtn').addEventListener('click',openWorkbookImport);
-  $('confirmWorkbookImportBtn').addEventListener('click',()=>{const result=importWorkbookSeed();if(result.ok){closeDialog('workbookImportDialog');renderAll();notify(`นำเข้าแล้ว · เพิ่มสินทรัพย์ ${result.stats.assetsAdded} · เชื่อมข้อมูลเดิม ${result.stats.assetsLinked} · เป้าหมาย ${result.stats.goalsAdded} · แผน ${result.stats.monthlyPlansAdded} เดือน`);}else notify(result.message);});
+  $('monthlyPlanContent').addEventListener('click',e=>{const edit=e.target.closest('[data-edit-month-line]'),income=e.target.closest('[data-edit-month-income]'),del=e.target.closest('[data-delete-month-line]'),add=e.target.closest('#addMonthPlanLineBtn');if(income){openMonthlyPlanLine('income');return;}if(add){openMonthlyPlanLine();return;}if(edit){openMonthlyPlanLine(edit.dataset.editMonthLine);return;}if(del){const month=del.dataset.month,plan=state.monthlyPlans?.[month],lineId=del.dataset.deleteMonthLine,index=plan?.lines.findIndex(x=>x.id===lineId)??-1;if(plan&&index>=0&&confirm(`ลบรายการ “${plan.lines[index].name}” ออกจากแผนเดือนนี้หรือไม่?`)){const previousState=JSON.stringify(state);plan.lines.splice(index,1);recalculateMonthlyPlan(plan);if(saveState()){renderMonthlyPlan();notify('ลบรายการและคำนวณยอดใหม่แล้ว');}else{state=JSON.parse(previousState);renderMonthlyPlan();}}}});
+  $('monthLineForm').addEventListener('submit',saveMonthlyPlanLine);
+  $('confirmWorkbookImportBtn').addEventListener('click',()=>{const result=importWorkbookSeed();if(result.ok){closeDialog('workbookImportDialog');renderAll();notify(`${result.alreadyImported?'ตรวจสอบแล้ว':'นำเข้าแล้ว'} · เพิ่มสินทรัพย์ ${result.stats.assetsAdded} · เชื่อมข้อมูลเดิม ${result.stats.assetsLinked} · เป้าหมาย ${result.stats.goalsAdded} · แผน ${result.stats.monthlyPlansAdded} เดือน`);}else notify(result.message);});
   $('exportBtn').addEventListener('click',formatStorageBackup);
+  $('monthlyPlanCsvFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{const result=importMonthlyPlanCsv(await file.text());if(!result.cancelled){renderAll();notify(`นำเข้าแผนรายเดือน ${result.months.length} เดือนแล้ว`);}}catch(err){notify(err.message||'นำเข้า CSV ไม่สำเร็จ');}finally{e.target.value='';}});
   $('importFile').addEventListener('change',async e=>{
     const file=e.target.files?.[0];if(!file)return;
     try{const data=JSON.parse(await file.text());validateBackup(data);if(!confirm('นำเข้า Backup และแทนที่ข้อมูล STARK ปัจจุบันหรือไม่?'))return;const previousState=state;state=normalizeState(data);if(saveState()){addMonthBudgetIfMissing(selectedMonth);renderAll();notify('นำเข้า Backup สำเร็จ');}else{state=previousState;renderAll();}}

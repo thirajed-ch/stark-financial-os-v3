@@ -1,4 +1,4 @@
-# JARVIS Workbook → STARK 4.0.0 Data Mapping
+# JARVIS Workbook → STARK 4.1.0 Data Mapping
 
 ## Workbook structure
 
@@ -82,3 +82,10 @@ Starting capital is a retirement/investment projection input and is not added as
 - Retirement assumptions: import only when STARK has no saved assumptions.
 - Workbook source ID is recorded in Import History to block duplicate import.
 - Any storage write error rolls the in-memory state back.
+
+## 4.1.0 model integrity additions
+
+- `assets` is the single source of truth for Net Worth. `portfolioHoldings` is a linked projection and is not summed again.
+- Imported Monthly Plan lines receive stable IDs and derived totals are recalculated from line items before saving.
+- Dashboard visibility, disclosure states, and view preset are stored in `uiPreferences`; this does not alter accounting data.
+- Use `MODEL_AUDIT_TH.md` for the complete model inventory, relationships, validation rules, and calculation definitions.

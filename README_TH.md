@@ -1,6 +1,18 @@
-# STARK Personal Financial OS 4.0.0
+# STARK Personal Financial OS 4.1.0
 
-STARK 4.0.0 ต่อยอดจาก STARK 3.3.2 โดยเพิ่มโมดูลการเงินจาก JARVIS_STARK_FINAL_AUDITED_2027 และคงประสบการณ์ใช้งานแบบ iPhone-first
+STARK 4.1.0 ต่อยอดจาก STARK 4.0.2 โดยเพิ่มโมดูลการเงินจาก JARVIS_STARK_FINAL_AUDITED_2027 และคงประสบการณ์ใช้งานแบบ iPhone-first
+
+
+## STARK 4.1.0 — Model Audit & Flexible Dashboard
+
+- เพิ่ม Model Integrity Audit ครอบคลุม Transactions, Budget Templates, Monthly Budgets, Planned, Completed Schedules, Assets, Portfolio Holdings, Goals, Monthly Plans, Savings Ledger, Monthly Closings, Workbook Metadata และ Retirement Assumptions
+- ตรวจ Portfolio link ซ้ำ/หลุดและมูลค่าที่ไม่ตรงกับ Asset ต้นทาง โดยไม่บวก Holdings ซ้ำใน Net Worth
+- ตรวจ Monthly Plan line IDs และยอดรวมจากรายการย่อย; Normalize สร้าง ID ที่ไม่ชนกันและคำนวณยอดแผนใหม่จากรายการต้นทาง
+- ปรับ Workbook Import ให้สร้าง Monthly Plan line IDs และคำนวณ Consumption / Investment / Total Outflow / Surplus ก่อนบันทึก
+- Dashboard เพิ่ม preset กระชับ / ข้อมูลครบ / เน้นสินทรัพย์, ซ่อน/แสดงแต่ละ Section, ขยายทั้งหมด, ย่อทั้งหมด และคืนค่าเริ่มต้น
+- การตั้งค่า Dashboard เก็บใน `uiPreferences` และไม่เปลี่ยนยอดการเงิน
+- คง Local Storage Key `stark_financial_os_v3_core` และ Schema 5
+- เพิ่มเอกสาร `MODEL_AUDIT_TH.md` อธิบาย Model, Single Source of Truth, ความสัมพันธ์ และกติกาคำนวณ
 
 ## โมดูลใหม่
 
@@ -53,3 +65,21 @@ STARK 4.0.0 ต่อยอดจาก STARK 3.3.2 โดยเพิ่มโ�
 ## การทดสอบ
 
 ดู `QA_REPORT_TH.md` และ `JARVIS_DATA_MAPPING_TH.md` สำหรับผลทดสอบ ข้อมูลที่นำเข้า และข้อจำกัดที่ยังต้องตรวจบน iPhone Safari จริง
+
+## STARK 4.0.2 — แก้ไขตามการใช้งานจริง
+
+- เพิ่มตัวแก้ไขรายการ Monthly Plan: ชื่อ จำนวนเงิน และประเภท Fixed / Variable / Savings-Investment
+- แก้ไขรายรับตามแผนได้ และคำนวณ Consumption, Investment, Total Outflow และ Surplus ใหม่อัตโนมัติ
+- เพิ่มการนำเข้า Monthly Plan จาก CSV UTF-8 ที่ Export จาก Excel ได้; ไฟล์ .xlsx โดยตรงยังไม่รองรับในรุ่นนี้
+- เพิ่มการยุบ/ขยายส่วน Actual comparison และรายละเอียดรายการตามกลุ่มบนมือถือ
+- ปรับหน้า Home ให้ยุบ/ขยายรายละเอียดรายจ่ายจริง Forecast และ Budget Categories ได้
+- คง Local Storage Key และ Schema เดิมเพื่ออัปเกรดทับรุ่น 4.0.0 / 3.3.x โดยไม่ล้างข้อมูล
+
+ไฟล์ตัวอย่าง CSV สำหรับแผนรายเดือนอยู่ที่ `monthly_plan_template.csv` (ตัวอย่างเป็นข้อมูลรูปแบบเท่านั้น ให้แก้ไขก่อนนำเข้า)
+
+## STARK 4.0.2 — ความยืดหยุ่นในการจัดการข้อมูล
+
+- Monthly Plan: สร้างเดือนใหม่ได้เอง และคัดลอกโครงสร้าง Plan จากเดือนเดิม โดยไม่คัดลอก Actual หรือธุรกรรมจริง
+- Wealth Register: เพิ่ม/แก้ไขประเภทสินทรัพย์ รายละเอียดกองทุน/สถาบัน จำนวนหน่วย หน่วยนับ วันที่ประเมิน และหมายเหตุ
+- Workbook Import: เปลี่ยนจากการบล็อกเมื่อเคยนำเข้า เป็นการตรวจสอบ/เติมข้อมูลที่ยังขาดแบบ idempotent; ไม่เขียนทับมูลค่าสินทรัพย์เดิม และไม่เพิ่มรายการซ้ำ
+- ยังคง Local Storage Key และ Schema เดิม

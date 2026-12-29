@@ -457,3 +457,79 @@ body.dark .plan-total-outflow{background:#101e19}
 @media(max-width:380px){.plan-actual-outflow{grid-template-columns:1fr 1fr}.plan-actual-outflow>div:first-child{grid-column:1/-1}}
 
 .goal-funding{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:10px;color:var(--muted);line-height:1.45}
+
+/* STARK 4.0.2 — editable monthly plan and compact disclosure UI */
+.plan-quick-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.plan-quick-summary>div{padding:12px;border:1px solid var(--line);border-radius:13px;background:var(--surface);display:grid;gap:5px}
+.plan-quick-summary small{font-size:9px;color:var(--muted)}
+.plan-quick-summary b{font-size:17px;font-variant-numeric:tabular-nums}
+.plan-expand-card{border:1px solid var(--line);border-radius:13px;background:var(--surface);overflow:hidden}
+.plan-expand-card>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:12px 14px;cursor:pointer;list-style:none;font-size:11px;font-weight:800}
+.plan-expand-card>summary::-webkit-details-marker{display:none}
+.plan-expand-card>summary:after{content:'＋';color:var(--accent);font-size:16px;margin-left:auto}
+.plan-expand-card[open]>summary:after{content:'−'}
+.plan-expand-card>summary b{font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.plan-summary-hint{font-size:9px;color:var(--muted);font-weight:600}
+.plan-expand-card>.simple-list,.plan-expand-card>.financial-kpi-grid,.plan-expand-card>.plan-actual-outflow{padding:0 12px 12px}
+.plan-line-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.plan-line-actions .mini-link{font-size:9px}
+.plan-lines-section{display:grid;gap:8px}
+.plan-lines-section .section-head{margin-bottom:2px}
+@media(max-width:380px){.plan-quick-summary b{font-size:15px}.plan-expand-card>summary{padding:10px;font-size:10px}}
+.dashboard-disclosure>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;list-style:none;font-size:12px;font-weight:800;padding:2px 0}
+.dashboard-disclosure>summary::-webkit-details-marker{display:none}
+.dashboard-disclosure>summary:after{content:'＋';color:var(--accent);font-size:17px;margin-left:auto}
+.dashboard-disclosure[open]>summary:after{content:'−'}
+.dashboard-disclosure>summary span{font-size:9px;color:var(--muted);font-weight:600}
+.disclosure-subtitle{margin:7px 0 10px;color:var(--muted);font-size:9px}
+.actual-cashflow .dashboard-disclosure{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+
+/* STARK 4.0.2 — flexible monthly plan and wealth editor */
+.monthly-plan-toolbar{display:grid;gap:10px;margin:12px 0 16px}
+.monthly-plan-toolbar-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.monthly-plan-toolbar-actions .soft-btn{min-height:42px;white-space:nowrap}
+.asset-extra-fields{margin:10px 0 14px;border:1px solid var(--line,#dce6e1);border-radius:16px;padding:0 14px}
+.asset-extra-fields>summary{padding:14px 0;font-weight:650;cursor:pointer;list-style:none}
+.asset-extra-fields>summary::-webkit-details-marker{display:none}
+.asset-extra-fields .quick-more-content{padding:0 0 14px}
+@media(min-width:640px){.monthly-plan-toolbar{grid-template-columns:minmax(180px,1fr) auto;align-items:end}.monthly-plan-toolbar-actions{grid-template-columns:auto auto}}
+
+
+/* STARK 4.1.0 — configurable dashboard and model integrity */
+.dashboard-settings{padding:11px 13px;margin:0 0 13px}
+.dashboard-settings>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;list-style:none;font-size:11px;font-weight:800;color:var(--ink)}
+.dashboard-settings>summary::-webkit-details-marker{display:none}
+.dashboard-settings>summary:after{content:'＋';color:var(--emerald);font-size:17px;margin-left:auto}
+.dashboard-settings[open]>summary:after{content:'−'}
+.dashboard-settings>summary span{color:var(--muted);font-size:9px;font-weight:600}
+.dashboard-settings-body{padding-top:12px}
+.dashboard-layout-actions{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-bottom:10px}
+.dashboard-layout-actions .soft-btn{min-height:35px;padding:7px 10px}
+.dashboard-layout-actions .text-btn{margin-left:auto}
+.dashboard-view-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.dashboard-view-options label{display:flex;align-items:center;gap:7px;min-width:0;padding:8px 9px;border:1px solid var(--line);border-radius:10px;background:var(--soft);font-size:9px;font-weight:650;color:var(--ink)}
+.dashboard-view-options input{width:16px;height:16px;flex:none;accent-color:var(--emerald)}
+.dashboard-disclosure>summary small{display:block;font-size:8px;color:var(--muted);font-weight:550;margin-top:2px}
+.dashboard-disclosure-content{padding-top:8px}
+.dashboard-card-footer{display:flex;justify-content:flex-end;border-top:1px solid var(--line);margin-top:7px;padding-top:7px}
+.dashboard-settings[hidden],[data-dashboard-section][hidden]{display:none!important}
+.model-integrity-status{margin:8px 0 11px;padding:9px 10px;border-radius:10px;background:var(--soft);font-weight:700;color:var(--ink)}
+.model-integrity-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.integrity-count{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 9px;background:var(--soft);border-radius:9px;font-size:9px;color:var(--muted)}
+.integrity-count b{font-size:11px;color:var(--ink);font-variant-numeric:tabular-nums}
+.model-integrity-warnings{display:grid;gap:6px;margin-top:9px}
+.integrity-ok,.integrity-warning{padding:9px 10px;border-radius:9px;font-size:9px;line-height:1.5}
+.integrity-ok{background:#eaf5ee;color:#187653}
+.integrity-warning{background:#fff4e8;color:#95611f}
+body.dark .integrity-ok{background:#203b2e;color:#9be1ba}
+body.dark .integrity-warning{background:#40321f;color:#e9c181}
+@media(max-width:360px){.dashboard-view-options{grid-template-columns:1fr}.dashboard-layout-actions .text-btn{margin-left:0}}
+
+/* 4.1.0 dashboard presets */
+.dashboard-preset-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0 0 10px}
+.dashboard-preset{min-height:38px;padding:8px 10px;border:1px solid var(--line);border-radius:11px;background:var(--soft);color:var(--muted);font:inherit;font-size:10px;font-weight:800}
+.dashboard-preset.is-selected{background:#e8f6ef;border-color:var(--emerald);color:#137e5b;box-shadow:inset 0 0 0 1px var(--emerald)}
+body.dark .dashboard-preset.is-selected{background:#1f4031;color:#a8efd0}
+.dashboard-preset:focus-visible,.dashboard-layout-actions button:focus-visible,.dashboard-view-options input:focus-visible{outline:3px solid color-mix(in srgb,var(--emerald) 35%,transparent);outline-offset:2px}
+.integrity-count{min-width:0}
+@media(max-width:350px){.dashboard-preset{font-size:9px;padding-inline:5px}.dashboard-preset-picker{gap:5px}}
