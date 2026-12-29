@@ -15,11 +15,11 @@ for (const match of js.matchAll(/\$\('([^']+)'\)/g)) {
 for (const asset of ['stark.css', 'app.js', 'manifest.webmanifest', 'icon.svg']) {
   if (!fs.existsSync(path.join(root, asset))) throw new Error(`Missing local asset: ${asset}`);
 }
-if (!html.includes('STARK Financial OS 3.2.0') || !html.includes('app.js?v=3.2.0') || !html.includes('stark.css?v=3.2.0')) {
+if (!html.includes('STARK Financial OS 3.3.0') || !html.includes('app.js?v=3.3.0') || !html.includes('stark.css?v=3.3.0')) {
   throw new Error('UI version/cache-busting version is inconsistent');
 }
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
-if (manifest.name !== 'STARK Financial OS 3.2.0') throw new Error('Manifest version is inconsistent');
+if (manifest.name !== 'STARK Financial OS 3.3.0') throw new Error('Manifest version is inconsistent');
 const css = fs.readFileSync(path.join(root, 'stark.css'), 'utf8');
 if (!css.includes('min-height:49px') || !css.includes('env(safe-area-inset-bottom)') || !css.includes('font-size:16px')) throw new Error('iPhone mobile UX styles are incomplete');
 if (!html.includes('id="quickCategoryChoices"') || !html.includes('data-quick-type="expense"') || !html.includes('data-save-another="true"') || !html.includes('id="homeActualBreakdown"') || !html.includes('id="detailPlannedItems"') || !html.includes('id="planCategoryChoices"') || !html.includes('data-plan-repeat="monthly"')) {

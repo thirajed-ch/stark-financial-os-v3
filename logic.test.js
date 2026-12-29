@@ -69,13 +69,13 @@ if(!t.hasUnbudgetedCash(forecast)) throw new Error('Unbudgeted Cash Planned shou
 const onlyCardUnbudgeted={schemaVersion:5,transactions:[],budgets:{},assets:[],plannedExpenses:[{id:'card-outside',name:'Card purchase',category:'Not Budgeted',amount:600,date:'2026-12-27',method:'card',repeat:'once',status:'active'}],completedSchedules:[],budgetTemplates:[],monthlyBudgets:{'2026-12':[]},savingsLedger:[],monthlyClosings:{}};
 t.setState(onlyCardUnbudgeted);if(t.hasUnbudgetedCash(t.monthBudgetStats('2026-12'))) throw new Error('Unbudgeted Credit Card should not block Cash Savings closing');
 t.setState(migrated);
-if(forecast.forecastCashRemaining!==3050||forecast.forecastCashOver!==250) throw new Error(`Cash forecast wrong: ${JSON.stringify({remaining:forecast.forecastCashRemaining,over:forecast.forecastCashOver})}`);
+if(forecast.forecastCashRemaining!==3050||forecast.forecastCashOver!==0) throw new Error(`Cash forecast classification wrong: ${JSON.stringify({remaining:forecast.forecastCashRemaining,over:forecast.forecastCashOver})}`);
 if(forecast.forecastCardRemaining!==0||forecast.forecastCardOver!==900) throw new Error(`Card forecast wrong: ${JSON.stringify({remaining:forecast.forecastCardRemaining,over:forecast.forecastCardOver})}`);
 const projectedOnly={id:'forecast-only',name:'แผนล่วงหน้า',cashAmount:100,cardAmount:0};
 state.monthlyBudgets['2026-12'].push(projectedOnly);
 state.plannedExpenses.push({id:'forecast-only-plan',name:'จองล่วงหน้า',category:'แผนล่วงหน้า',amount:150,date:'2026-12-26',method:'cash',repeat:'once',status:'active'});
 const projectedCard=t.renderCategoryCard(projectedOnly,'2026-12');
-if(!projectedCard.includes('แผนอาจเกิน')) throw new Error('Category card does not flag forecast-only over-budget state');
+if(!projectedCard.includes('คาดว่าเกิน')) throw new Error('Category card does not flag forecast-only over-budget state');
 state.monthlyBudgets['2026-12'].pop();
 state.plannedExpenses.pop();
 // Template allocation must copy both channel envelopes to the new month.
@@ -204,7 +204,7 @@ if(!t.validMonth('2027-02')||t.validMonth('2027-13')||!t.validDate('2027-02-28')
 const normalized=t.normalizeState(validBackup);
 if(normalized.schemaVersion!==5||normalized.monthlyBudgets['2027-04'][0].cashAmount!==100) throw new Error('Current-schema backup normalization changed data');
 
-console.log(JSON.stringify({status:'PASS',release:'3.2.0',schema:5,expected,forecast:{planned:forecast.planned,cashRemaining:forecast.forecastCashRemaining,cashOver:forecast.forecastCashOver,cardRemaining:forecast.forecastCardRemaining,cardOver:forecast.forecastCardOver,unbudgetedPlanned:forecast.unbudgetedPlanned},januaryExample:{budget:jan.total,planned:jan.planned,cashRemaining:jan.forecastCashRemaining,cardRemaining:jan.forecastCardRemaining},ledger,templateAllocation:next,schema4Recovery:row4},null,2));
+console.log(JSON.stringify({status:'PASS',release:'3.3.0',schema:5,expected,forecast:{planned:forecast.planned,cashRemaining:forecast.forecastCashRemaining,cashOver:forecast.forecastCashOver,cardRemaining:forecast.forecastCardRemaining,cardOver:forecast.forecastCardOver,unbudgetedPlanned:forecast.unbudgetedPlanned},januaryExample:{budget:jan.total,planned:jan.planned,cashRemaining:jan.forecastCashRemaining,cardRemaining:jan.forecastCardRemaining},ledger,templateAllocation:next,schema4Recovery:row4},null,2));
 
 // 3.1.7 UX/data-management regression tests.
 const visibility=[
