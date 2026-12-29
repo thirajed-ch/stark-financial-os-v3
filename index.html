@@ -7,14 +7,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./stark.css?v=3.1.5">
-  <title>STARK Financial OS 3.1.5</title>
+  <link rel="stylesheet" href="./stark.css?v=3.1.8">
+  <title>STARK Financial OS 3.1.8</title>
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="#home" data-go="homePage" aria-label="STARK หน้าหลัก">
       <span class="brand-mark">S</span>
-      <span class="brand-copy"><b>STARK</b><small>FINANCIAL OS 3.1.5</small></span>
+      <span class="brand-copy"><b>STARK</b><small>FINANCIAL OS 3.1.8</small></span>
     </a>
     <div class="top-actions">
       <button class="icon-btn" id="themeBtn" type="button" aria-label="เปลี่ยนธีม"><span id="themeIcon">◐</span></button>
@@ -80,10 +80,11 @@
 
     <!-- TRANSACTIONS -->
     <section class="page" id="transactionsPage">
-      <div class="page-head"><div><p class="eyebrow">TRANSACTION HISTORY</p><h1>รายการธุรกรรม</h1><p class="page-subtitle">รายรับ รายจ่าย และรายการอื่น ๆ</p></div><button class="primary-btn compact" id="addTransactionBtn">＋ เพิ่ม</button></div>
+      <div class="page-head"><div><p class="eyebrow">TRANSACTION HISTORY</p><h1>รายการธุรกรรม</h1><p class="page-subtitle">รายรับ รายจ่าย และรายการอื่น ๆ · แตะ “จัดการ” ในแต่ละรายการเพื่อแก้ไขหรือยกเลิก</p></div><button class="primary-btn compact" id="addTransactionBtn">＋ เพิ่ม</button></div>
       <div class="filter-bar">
         <input id="searchInput" type="search" placeholder="ค้นหารายการหรือหมวดหมู่" aria-label="ค้นหารายการ">
         <select id="typeFilter" aria-label="กรองประเภทรายการ"><option value="all">ทุกประเภท</option><option value="income">รายรับ</option><option value="expense">รายจ่าย</option><option value="payment">ชำระบัตร</option><option value="saving">ออม / ลงทุน</option><option value="transfer">โอนเงิน</option></select>
+        <label class="show-void-filter"><input id="showVoidedTransactions" type="checkbox"> แสดงรายการที่ยกเลิก</label>
       </div>
       <section class="panel"><div id="transactionList" class="simple-list"></div></section>
     </section>
@@ -125,7 +126,7 @@
       </section>
       <section class="panel planned-panel">
         <div class="section-head"><div><h2>🗓️ Planned Expenses</h2><p>แผนรายจ่ายที่จะเกิดขึ้นในเดือนนี้</p></div><button class="primary-btn compact" id="addPlanBtn">＋ เพิ่มแผน</button></div>
-        <div class="planned-note">Forecast = รายจ่ายจริง + แผนที่ยังไม่ถูกบันทึกเป็น Actual</div>
+        <div class="planned-note">Forecast = รายจ่ายจริง + แผนที่ยังไม่ถูกบันทึกเป็น Actual · แตะ “จัดการ” เพื่อแก้ไข บันทึกจริง หรือหยุดแผน</div>
         <div id="plannedList" class="simple-list"></div>
       </section>
       <section class="closing-callout">
@@ -164,7 +165,7 @@
         <div class="metric"><small>Planned Expenses</small><b id="detailPlanned">฿0</b></div>
         <div class="metric"><small>Forecast รวม</small><b id="detailForecast">฿0</b></div>
       </div>
-      <div class="detail-actions"><button class="soft-btn" id="editMonthBudgetBtn">ปรับงบเดือนนี้</button><button class="primary-btn" id="detailAddExpenseBtn">＋ เพิ่มรายจ่าย</button></div>
+      <div class="detail-actions"><button class="soft-btn" id="editMonthBudgetBtn">แก้ไขหมวด / วงเงิน</button><button class="primary-btn" id="detailAddExpenseBtn">＋ เพิ่มรายจ่าย</button></div>
       <section class="section-block"><div class="section-head"><div><h2>รายการในหมวดนี้</h2><p>แสดงธุรกรรมจริงของเดือนที่เลือก</p></div></div><div id="detailTransactions" class="simple-list"></div></section>
     </section>
 
@@ -213,7 +214,6 @@
     <label id="txMethodWrap">ช่องทางชำระ<select id="txMethod"><option value="cash">💵 เงินสด</option><option value="bank">🏦 บัญชีธนาคาร</option><option value="card">💳 บัตรเครดิต</option></select></label>
     <label id="incomeClassWrap" hidden>ประเภทรายรับ<select id="incomeClass"><option value="regular">รายรับประจำ</option><option value="special">รายรับพิเศษ (แยกจาก Budget)</option></select></label>
     <label>รายละเอียด<input id="txNote" placeholder="เช่น อาหารกลางวัน / เงินเดือน"></label>
-    <div class="two-fields"><label>สถานะ<select id="txStatus"><option>ACTUAL</option><option>PENDING</option><option>TEST</option><option>VOID</option></select></label><div></div></div>
     <button class="primary-btn full submit-btn" type="submit">บันทึกรายการ</button>
   </form></dialog>
 
@@ -228,6 +228,8 @@
       <label>💳 งบบัตรเครดิต (บาท)<input id="categoryCardAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></label>
     </div>
     <p class="form-hint">สองวงเงินแยกจากกัน รายจ่ายจะตัดเฉพาะช่องทางที่เลือกตอนบันทึก</p>
+    <p class="form-hint" id="removeMonthCategoryHint" hidden>ชื่อ/ไอคอนจะอัปเดตทุกเดือนที่ใช้หมวดเดียวกัน แต่วงเงินเปลี่ยนเฉพาะเดือนนี้ การนำหมวดออกทำได้เมื่อไม่มี Actual, Planned หรือ Savings ผูกอยู่</p>
+    <button class="danger-btn full" type="button" id="removeMonthCategoryBtn" hidden>นำหมวดออกจากเดือนนี้</button>
     <label class="check-row"><input id="applyCurrentMonth" type="checkbox" checked> ใช้งบนี้กับเดือนที่เลือกด้วย</label>
     <p class="form-hint" id="applyCurrentMonthHint">การเปลี่ยน Template จะมีผลกับเดือนใหม่ ไม่เขียนทับงบของเดือนที่ผ่านมา</p>
     <button class="primary-btn full" type="submit">บันทึกหมวดงบ</button>
@@ -278,6 +280,6 @@
   </div></dialog>
 
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="./app.js?v=3.1.5" defer></script>
+  <script src="./app.js?v=3.1.8" defer></script>
 </body>
 </html>

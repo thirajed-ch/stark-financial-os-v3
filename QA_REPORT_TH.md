@@ -1,4 +1,37 @@
-# STARK 3.1.5 — QA Report
+# STARK 3.1.8 — iPhone UX QA Report
+
+วันที่ตรวจสอบ: 29 ธันวาคม 2026
+
+## สรุปผล 3.1.8
+
+| รายการ | ผล |
+|---|---|
+| JavaScript Syntax (`node --check app.js`) | PASS |
+| Logic Regression Suite (`node --test tests/*.test.js`) | PASS — 2 suites, 0 failures |
+| DOM/UI smoke test | PASS — HTML IDs และองค์ประกอบ UI ครบ |
+| Mobile CSS contract | PASS — safe-area, touch target และ 16px form fields |
+| Version / cache-busting references | PASS — 3.1.8 ตรงกัน |
+| Storage Key / Schema | ไม่เปลี่ยน — `stark_financial_os_v3_core` / Schema 5 |
+| Chromium headless visual screenshot | NOT RUN — โปรเซส Chromium ค้างใน runtime นี้ |
+| iPhone Safari จริง | NOT RUN — ต้องทดสอบบนอุปกรณ์จริง |
+
+## การปรับปรุงใน 3.1.8
+
+1. เพิ่ม safe-area สำหรับ status bar / notch และ Home Indicator
+2. เพิ่มพื้นที่แตะปุ่มและเมนูจัดการให้เหมาะกับนิ้ว
+3. เพิ่มขนาด input/select เป็น 16px เพื่อป้องกัน Safari zoom-on-focus
+4. ปรับ Dialog เป็น Bottom Sheet พร้อม scroll ภายใน, header sticky และปุ่มบันทึกเข้าถึงง่าย
+5. จัดตัวกรองธุรกรรมเป็นแนวตั้งบนจอแคบ
+6. ปรับ typography, spacing และ responsive layout สำหรับจอเล็ก
+7. ไม่แก้สูตร Budget, Forecast, Closing หรือ Savings Ledger และคง Storage Key / Schema เดิม
+
+## ขอบเขตการทดสอบ
+
+การทดสอบ Node.js ตรวจ Syntax, Logic และ DOM smoke test แต่ไม่สามารถยืนยันพฤติกรรมของ iOS keyboard, Safari viewport และ safe-area บนอุปกรณ์จริงได้ จึงยังต้องตรวจบน iPhone Safari ทั้งโหมด Browser และ Add to Home Screen ก่อนใช้งานจริง
+
+---
+
+# STARK 3.1.7 — QA Report
 
 วันที่ตรวจสอบ: 29 ธันวาคม 2026
 
@@ -8,11 +41,15 @@
 |---|---|
 | JavaScript Syntax (`node --check app.js`) | PASS |
 | Logic Regression Suite (`node tests/logic.test.js`) | PASS |
-| DOM/UI smoke test (`node tests/smoke.test.js`) | PASS |
-| HTML IDs | PASS — 147 IDs ไม่ซ้ำ |
+| DOM/UI smoke test (`node tests/smoke.test.js`) | PASS — ตรวจโครงสร้างและการผูก UI; ไม่ใช่การทดสอบภาพบน Safari |
+| HTML IDs | PASS — 149 IDs ไม่ซ้ำ |
 | Static asset references | PASS — CSS / JS / Manifest / Icon |
 | Storage Key / Schema | PASS — คง `stark_financial_os_v3_core` / Schema 5 |
 | Migration Schema 3 และ Schema 4 | PASS — รวมกรณีธุรกรรมเดิมไม่มี ID |
+| Category rename synchronization | PASS — ตรวจ Template, Monthly Budget, Transactions, Planned และ Ledger labels |
+| Safe category removal | PASS — อนุญาตหมวดว่างในเดือนเปิด; บล็อกเมื่อมี Actual, Planned, Savings หรือเดือนปิด |
+| VOID list visibility | PASS — ซ่อนจากรายการหลัก; เปิดดูได้ด้วยตัวกรอง |
+| Transaction status preservation | PASS — แก้ไขรายการ PENDING เดิมโดยไม่เปลี่ยนสถานะ |
 | Planned Forecast แยก Cash/Bank และ Card | PASS |
 | Planned ที่ยังค้างถูกกันออกจาก Savings | PASS |
 | Planned เพิ่ม/แก้/ยกเลิกหลังปิดเดือน | PASS — ปรับ Ledger ผ่าน Adjustment |
@@ -31,6 +68,21 @@
 | Storage failure | PASS — ปิดเดือน rollback เมื่อบันทึก Local Storage ไม่สำเร็จ |
 | Chromium headless visual test | NOT RUN — Chromium process ไม่ตอบสนองใน runtime นี้ |
 | iPhone Safari จริง | NOT RUN — ต้องทดสอบบนอุปกรณ์จริง |
+
+## การแก้ไขและปรับปรุงใน 3.1.7
+
+1. **Compact action menus:** รวมคำสั่งจัดการธุรกรรมและ Planned หลังปุ่ม “จัดการ” เพื่อลดความรกบนมือถือ
+2. **VOID visibility:** ซ่อนรายการยกเลิกจาก Dashboard และรายละเอียดหมวด แต่ยังดู/คืนรายการได้จากประวัติธุรกรรม
+3. **Simplified transaction form:** ตัดสถานะทางเทคนิคออกจากฟอร์ม และคงสถานะเดิมเมื่อแก้ไข
+4. **Category rename synchronization:** เปลี่ยนชื่อ/ไอคอนแล้วซิงก์ข้อมูลที่อ้างอิง category ID เดียวกัน
+5. **Safe month category removal:** นำหมวดออกจากเดือนปัจจุบันได้เฉพาะเมื่อไม่มี Actual/Planned/Savings อ้างอิงและไม่ใช่เดือนปิด
+6. **Planned cancellation clarity:** คำยืนยันหยุดแผนเกิดซ้ำระบุว่ามีผลกับงวดในอนาคตทั้งหมด
+
+## การแก้ไขและปรับปรุงใน 3.1.6
+
+1. ซ่อน VOID จากประวัติเป็นค่าเริ่มต้นและเพิ่มตัวเลือกแสดงรายการที่ยกเลิก
+2. คืนรายการ VOID กลับเป็น ACTUAL ได้ พร้อม Sync สถานะ Planned occurrence
+3. ลบธุรกรรมถาวรได้เมื่อยืนยัน และคำนวณ Closed-month Savings ใหม่เมื่อเกี่ยวข้อง
 
 ## การแก้ไขและปรับปรุงใน 3.1.5
 
