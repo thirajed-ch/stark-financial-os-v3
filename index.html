@@ -7,14 +7,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./stark.css?v=3.2.0">
-  <title>STARK Financial OS 3.2.0</title>
+  <link rel="stylesheet" href="./stark.css?v=3.3.0">
+  <title>STARK Financial OS 3.3.0</title>
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="#home" data-go="homePage" aria-label="STARK หน้าหลัก">
       <span class="brand-mark">S</span>
-      <span class="brand-copy"><b>STARK</b><small>FINANCIAL OS 3.2.0</small></span>
+      <span class="brand-copy"><b>STARK</b><small>FINANCIAL OS 3.3.0</small></span>
     </a>
     <div class="top-actions">
       <button class="icon-btn" id="themeBtn" type="button" aria-label="เปลี่ยนธีม"><span id="themeIcon">◐</span></button>
@@ -99,53 +99,56 @@
       <section class="panel"><div id="transactionList" class="simple-list"></div></section>
     </section>
 
-    <!-- BUDGET INTELLIGENCE -->
+    <!-- BUDGET INTELLIGENCE · 3.3 SIMPLIFIED MOBILE UI -->
     <section class="page" id="budgetPage">
-      <div class="page-head">
-        <div><p class="eyebrow">BUDGET INTELLIGENCE</p><h1>งบจัดสรรของฉัน</h1><p class="page-subtitle">แบ่งวงเงินไว้ตามหมวดและช่องทาง</p></div>
+      <div class="page-head budget-page-head">
+        <div><p class="eyebrow">BUDGET OVERVIEW</p><h1>งบประมาณของฉัน</h1><p class="page-subtitle">ภาพรวมประจำเดือน</p></div>
         <label class="month-picker-control"><span id="budgetMonthLabel">เดือนนี้</span><b>⌄</b><input id="budgetMonth" class="month-input" type="month" aria-label="เลือกเดือนของงบ"></label>
       </div>
-      <section class="budget-summary">
-        <div class="summary-main"><span>งบจัดสรรรวม</span><b id="budgetTotal">฿0</b><small class="allocation-caption">วงเงินที่กำหนดไว้ ไม่ใช่ยอดเงินในบัญชี</small></div>
+      <section class="panel budget-real-summary" aria-label="สรุปรายรับรายจ่ายจริง">
+        <div class="section-head"><div><p class="eyebrow">01 · ACTUAL CASHFLOW</p><h2>สรุปรายรับ–รายจ่ายจริง</h2><p>นับเฉพาะรายการที่เกิดขึ้นจริง ไม่รวม Planned</p></div></div>
+        <div class="budget-real-grid">
+          <article><small>รายรับจริง</small><b id="budgetIncome">฿0</b></article>
+          <article><small>รายจ่ายจริง</small><b id="budgetExpense">฿0</b></article>
+          <article class="net"><small>ส่วนต่าง</small><b id="budgetNet">฿0</b></article>
+        </div>
+        <button type="button" class="text-btn budget-detail-link" data-go="transactionsPage">ดูรายละเอียดรายรับและรายจ่าย →</button>
+      </section>
+      <section class="budget-summary budget-allocation-summary">
+        <div class="summary-main"><span class="eyebrow light">02 · BUDGET ALLOCATION</span><span>งบจัดสรรรวม</span><b id="budgetTotal">฿0</b><small class="allocation-caption">วงเงินที่แบ่งไว้ใช้ในเดือนนี้ ไม่ใช่ยอดเงินในบัญชี</small></div>
         <div class="channel-total-row">
           <div><small>💵 Cash / Bank</small><b id="budgetCashTotal">฿0</b></div>
           <div><small>💳 Credit Card</small><b id="budgetCardTotal">฿0</b></div>
         </div>
         <div class="summary-grid">
-          <div><small>ใช้จริง</small><b id="budgetActual">฿0</b></div>
-          <div><small>คงเหลือ</small><b id="budgetRemaining">฿0</b></div>
-          <div><small>วางแผนแล้ว</small><b id="budgetPlanned">฿0</b></div>
+          <div><small>ใช้จริงในงบ</small><b id="budgetActual">฿0</b></div>
+          <div><small>งบคงเหลือ</small><b id="budgetRemaining">฿0</b></div>
+          <div><small>Planned ในงบ</small><b id="budgetPlanned">฿0</b></div>
         </div>
       </section>
-      <section class="panel forecast-outlook budget-forecast-outlook" aria-label="คาดการณ์งบประมาณหลังใช้ตามแผน">
-        <div class="section-head"><div><h2>🔮 คาดการณ์หลังใช้ตามแผน</h2><p>ยอดที่เหลือและยอดที่อาจเกิน แยกตามช่องทาง</p></div></div>
-        <div class="forecast-channel-grid">
-          <article class="forecast-channel cash"><span class="forecast-channel-label">💵 Cash / Bank</span><small>คาดว่าเหลืองบ</small><b id="budgetForecastCash">฿0</b><span class="forecast-over" id="budgetForecastCashOver">ไม่มีรายการเกินงบ</span></article>
-          <article class="forecast-channel card"><span class="forecast-channel-label">💳 Credit Card</span><small>คาดว่าเหลืองบ</small><b id="budgetForecastCard">฿0</b><span class="forecast-over" id="budgetForecastCardOver">ไม่มีรายการเกินงบ</span></article>
-        </div>
-        <p class="forecast-note" id="budgetForecastNote">คำนวณแยกตามหมวดและช่องทาง ไม่หักกลบ Cash/Bank กับ Credit Card</p>
+      <section class="section-block budget-categories-section">
+        <div class="section-head"><div><h2>งบที่แบ่งไว้แต่ละหมวด</h2><p>แตะหมวดเพื่อดูรายละเอียดและจัดการ</p></div><span class="count-pill" id="categoryCount">0 หมวด</span></div>
+        <div id="budgetCategories" class="category-list"></div>
+      </section>
+      <section class="budget-unallocated" id="budgetUnallocated" aria-live="polite">
+        <div><b>รายการนอกงบ</b><small id="budgetUnallocatedNote">รายจ่ายจริงที่ยังไม่ได้จัดสรรวงเงิน · ไม่ถือเป็นเกินงบ</small></div>
+        <b id="budgetUnallocatedAmount">฿0</b>
+        <button type="button" class="text-btn" data-go="transactionsPage">ดูรายการ →</button>
       </section>
       <div class="budget-actions">
         <button class="soft-btn" id="manageTemplateBtn">⚙ Template</button>
         <button class="primary-btn" id="addCategoryBtn">＋ เพิ่มหมวดงบ</button>
       </div>
-      <div id="budgetAlert" class="alert-box" hidden></div>
-      <section class="section-block">
-        <div class="section-head"><div><h2>งบที่แบ่งไว้แต่ละหมวด</h2><p>ดูยอดใช้จริงและวงเงินแยก Cash/Bank กับบัตร</p></div><span class="count-pill" id="categoryCount">0 หมวด</span></div>
-        <div id="budgetCategories" class="category-list"></div>
-      </section>
-      <section class="panel planned-panel">
-        <div class="section-head"><div><h2>🗓️ Planned Expenses</h2><p>แผนรายจ่ายที่จะเกิดขึ้นในเดือนนี้</p></div><button class="primary-btn compact" id="addPlanBtn">＋ เพิ่มแผน</button></div>
-        <div class="planned-note">Forecast = รายจ่ายจริง + แผนที่ยังไม่ถูกบันทึกเป็น Actual · แตะ “จัดการ” เพื่อแก้ไข บันทึกจริง หรือหยุดแผน</div>
-        <div id="plannedList" class="simple-list"></div>
-      </section>
+      <details class="panel planned-panel budget-planned-details">
+        <summary><span><b>🗓️ Planned Expenses</b><small>รายการที่วางแผนไว้ แต่ยังไม่จ่ายจริง</small></span><span class="planned-summary-action">ดู / จัดการ</span></summary>
+        <div class="planned-panel-inner"><div class="planned-note">เมื่อบันทึกเป็นรายจ่ายจริงแล้ว ระบบจะไม่นับ Planned ซ้ำ</div><div id="plannedList" class="simple-list"></div><button class="primary-btn full compact" id="addPlanBtn">＋ เพิ่มแผน</button></div>
+      </details>
       <section class="closing-callout">
         <div><b>ปิดบัญชีประจำเดือน</b><p id="closingStatusText">ตรวจสอบยอด Cash / Bank หลังหัก Planned ก่อนบันทึกเข้า Savings</p></div>
         <button class="primary-btn" id="reviewClosingBtn">ตรวจสอบ →</button>
       </section>
     </section>
 
-    <!-- BUDGET DETAIL -->
     <section class="page" id="budgetDetailPage">
       <div class="detail-head">
         <button class="back-btn" id="detailBack">← กลับ</button>
@@ -339,6 +342,6 @@
   </div></dialog>
 
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="./app.js?v=3.2.0" defer></script>
+  <script src="./app.js?v=3.3.0" defer></script>
 </body>
 </html>

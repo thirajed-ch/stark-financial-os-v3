@@ -307,3 +307,41 @@ body.dark .quick-type.active,body.dark .quick-category.active,body.dark .quick-m
 /* Clear distinction: monthly net is not the user's bank-account balance. */
 .metric-disclaimer{display:block;margin-top:4px;color:var(--muted);font-size:9px;font-style:normal;line-height:1.35;}
 .plan-category-warning{display:block;padding:8px 10px;border:1px solid rgba(215,153,61,.35);border-radius:10px;background:rgba(215,153,61,.08);color:var(--muted);line-height:1.45;}
+
+/* 3.3.0 — simpler Budget page, optimized for one-handed iPhone use */
+.budget-page-head{margin-bottom:13px;}
+.budget-real-summary{padding:14px;margin:0 0 12px;}
+.budget-real-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:11px;}
+.budget-real-grid article{min-width:0;padding:10px 8px;border-radius:11px;background:var(--soft);}
+.budget-real-grid small{display:block;color:var(--muted);font-size:9px;line-height:1.4;}
+.budget-real-grid b{display:block;margin-top:5px;font-size:clamp(14px,4.3vw,19px);font-weight:820;letter-spacing:-.035em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
+.budget-real-grid .net b{color:#16845F;}
+.budget-detail-link{display:block;margin:7px 0 0 auto;min-height:34px;}
+.budget-allocation-summary{margin:0 0 16px;padding:16px;}
+.budget-allocation-summary .channel-total-row{margin-top:12px;}
+.budget-categories-section{margin-top:14px;}
+.budget-category-card{align-items:flex-start;min-height:0;padding:12px;}
+.budget-category-card .category-content{display:flex;flex-direction:column;gap:5px;}
+.budget-category-total{display:flex;align-items:baseline;gap:6px;}
+.budget-category-total strong{font-size:19px;letter-spacing:-.035em;font-variant-numeric:tabular-nums;}
+.budget-category-total small{font-size:9px;color:var(--muted);}
+.budget-category-card .category-channel-mini-list{display:grid;gap:5px;margin-top:2px;}
+.budget-category-meta{display:flex;flex-wrap:wrap;gap:5px 13px;margin-top:3px;color:var(--muted);font-size:9px;}
+.budget-category-forecast{display:block;margin-top:2px;color:#16845F;font-size:10px;font-weight:800;}
+.budget-category-forecast.forecast-over{color:var(--warning);}
+.budget-unallocated{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;margin:12px 0;padding:12px 13px;border:1px solid var(--line);border-radius:13px;background:var(--surface);}
+.budget-unallocated[hidden]{display:none;}
+.budget-unallocated>div{min-width:0;}
+.budget-unallocated>div b{display:block;font-size:11px;}
+.budget-unallocated>div small{display:block;margin-top:3px;color:var(--muted);font-size:9px;line-height:1.4;}
+.budget-unallocated> b{font-size:14px;font-variant-numeric:tabular-nums;}
+.budget-unallocated>.text-btn{grid-column:1/-1;justify-self:start;min-height:30px;}
+.budget-planned-details{margin-top:14px;padding:0 13px;}
+.budget-planned-details>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:58px;list-style:none;cursor:pointer;}
+.budget-planned-details>summary::-webkit-details-marker{display:none;}
+.budget-planned-details>summary>span:first-child b{display:block;font-size:11px;}
+.budget-planned-details>summary>span:first-child small{display:block;margin-top:3px;color:var(--muted);font-size:9px;}
+.planned-summary-action{flex:none;color:#16845F;font-size:9px;font-weight:800;}
+.planned-panel-inner{padding:0 0 13px;}
+.planned-panel-inner .primary-btn{margin-top:9px;}
+@media(max-width:380px){.budget-real-grid{gap:5px}.budget-real-grid article{padding:9px 6px}.budget-real-grid small{font-size:8px}.budget-category-card{padding:10px}.budget-category-total strong{font-size:17px}}

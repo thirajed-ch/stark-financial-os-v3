@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 
-// STARK 3.2.0 — iPhone Quick Entry, clear cashflow / allocation dashboard and planned-by-category view.
+// STARK 3.3.0 — simplified iPhone Budget UI with clear actual / allocation / planned separation.
 const KEY = 'stark_financial_os_v3_core';
 const SCHEMA = 5;
 const $ = id => document.getElementById(id);
@@ -270,8 +270,8 @@ function monthBudgetStats(month=selectedMonth) {
   // Positive remainder and overage are reported separately per category envelope; never net across categories/channels.
   const forecastCashRemaining=rows.reduce((s,r)=>s+Math.max(0,r.cash.remaining-r.cash.planned),0);
   const forecastCardRemaining=rows.reduce((s,r)=>s+Math.max(0,r.card.remaining-r.card.planned),0);
-  const forecastCashOver=rows.reduce((s,r)=>s+Math.max(0,r.cash.planned-r.cash.remaining),0)+unbudgetedPlannedCash+unbudgetedActualCash;
-  const forecastCardOver=rows.reduce((s,r)=>s+Math.max(0,r.card.planned-r.card.remaining),0)+unbudgetedPlannedCard+unbudgetedActualCard;
+  const forecastCashOver=rows.reduce((s,r)=>s+Math.max(0,r.cash.planned-r.cash.remaining),0);
+  const forecastCardOver=rows.reduce((s,r)=>s+Math.max(0,r.card.planned-r.card.remaining),0);
   const envelopes=rows.flatMap(r=>[r.cash,r.card]);
   const surplus=envelopes.reduce((s,x)=>s+Math.max(0,x.remaining),0),over=envelopes.reduce((s,x)=>s+Math.max(0,-x.remaining),0),overCount=envelopes.filter(x=>x.over).length;
   return {cats,rows,total,cashTotal,cardTotal,actual:actualValue,cashActual,cardActual,planned,plannedCash,plannedCard,surplus,over,overCount,forecast:actualValue+planned,forecastCashRemaining,forecastCardRemaining,forecastCashOver,forecastCardOver,unbudgetedPlanned:unbudgetedPlannedCash+unbudgetedPlannedCard,unbudgetedActual:unbudgetedActualCash+unbudgetedActualCard,unbudgetedPlannedCash,unbudgetedPlannedCard,unbudgetedActualCash,unbudgetedActualCard,unbudgetedPlanCount:unbudgetedPlans.length};
@@ -477,24 +477,25 @@ function renderCategoryCard(cat,month=selectedMonth) {
   const cash=categoryState(cat,'cash',month),card=categoryState(cat,'card',month),over=cash.over||card.over;
   const forecastOver=cash.remaining<cash.planned||card.remaining<card.planned;
   const forecastNear=(cash.budget>0&&(cash.actual+cash.planned)/cash.budget>=.8)||(card.budget>0&&(card.actual+card.planned)/card.budget>=.8);
-  const status=over?'<span class="status-pill danger">เกินงบ</span>':forecastOver?'<span class="status-pill warning">แผนอาจเกิน</span>':(cash.percent>=80||card.percent>=80||forecastNear)?'<span class="status-pill warning">ใกล้เต็ม</span>':'<span class="status-pill">ปกติ</span>';
-  const totalBudget=cash.budget+card.budget,totalActual=cash.actual+card.actual;
+  const status=over?'<span class="status-pill danger">เกินงบจริง</span>':forecastOver?'<span class="status-pill warning">คาดว่าเกิน</span>':(cash.percent>=80||card.percent>=80||forecastNear)?'<span class="status-pill warning">ใกล้เต็ม</span>':'<span class="status-pill">ปกติ</span>';
+  const totalBudget=cash.budget+card.budget,totalActual=cash.actual+card.actual,totalPlanned=cash.planned+card.planned;
+  const forecast=cash.remaining+card.remaining-totalPlanned;
   const channel=(label,s,color)=>s.budget>0?`<div class="category-channel-mini"><span>${label}</span><i><em class="${s.over?'over':''}" style="width:${progressWidth(s.actual,s.budget)}%;background:${color}"></em></i><b>${money(s.actual)} / ${money(s.budget)}</b></div>`:'';
-  const remain=[cash.budget>0?`Cash/Bank ${cash.remaining<0?'เกิน':'เหลือ'} ${money(Math.abs(cash.remaining))}`:'',card.budget>0?`Card ${card.remaining<0?'เกิน':'เหลือ'} ${money(Math.abs(card.remaining))}`:''].filter(Boolean).join(' · ');
-  return `<button type="button" class="category-card category-card-compact" data-open-budget="${escapeHtml(cat.id)}"><span class="category-icon">${escapeHtml(cat.icon||iconFor(cat.name))}</span><span class="category-content"><span class="category-line"><b>${escapeHtml(cat.name)}</b>${status}</span><span class="category-compact-total"><small>ใช้จริง / งบจัดสรร</small><strong>${money(totalActual)} <i>/ ${money(totalBudget)}</i></strong></span><span class="category-channel-mini-list">${channel('Cash',cash,'var(--emerald)')}${channel('Card',card,'var(--blue)')}</span><span class="category-remaining-note">${escapeHtml(remain||'ยังไม่ได้จัดสรรวงเงิน')}</span></span><span class="chevron">›</span></button>`;
+  const forecastLabel=forecast<-.004?`คาดว่าเกิน ${money(Math.abs(forecast))}`:`คาดว่าเหลือ ${money(Math.max(0,forecast))}`;
+  return `<button type="button" class="category-card category-card-compact budget-category-card" data-open-budget="${escapeHtml(cat.id)}"><span class="category-icon">${escapeHtml(cat.icon||iconFor(cat.name))}</span><span class="category-content"><span class="category-line"><b>${escapeHtml(cat.name)}</b>${status}</span><span class="budget-category-total"><strong>${money(totalBudget)}</strong><small>งบจัดสรร</small></span><span class="category-channel-mini-list">${channel('Cash',cash,'var(--emerald)')}${channel('Card',card,'var(--blue)')}</span><span class="budget-category-meta"><span>ใช้จริง ${money(totalActual)}</span><span>Planned ${money(totalPlanned)}</span></span><span class="budget-category-forecast ${forecast<-.004?'forecast-over':''}">${forecastLabel}</span></span><span class="chevron">›</span></button>`;
 }
 function renderForecastSummary(prefix,stats) {
   setText(`${prefix}ForecastCash`,money(stats.forecastCashRemaining));
   setText(`${prefix}ForecastCard`,money(stats.forecastCardRemaining));
-  setText(`${prefix}ForecastCashOver`,stats.forecastCashOver>0.004?`เกินงบ / นอกงบ ${money(stats.forecastCashOver)}`:'ไม่มีรายการเกินงบ');
-  setText(`${prefix}ForecastCardOver`,stats.forecastCardOver>0.004?`เกินงบ / นอกงบ ${money(stats.forecastCardOver)}`:'ไม่มีรายการเกินงบ');
+  setText(`${prefix}ForecastCashOver`,stats.forecastCashOver>0.004?`คาดว่าเกินงบในหมวด ${money(stats.forecastCashOver)}`:'ไม่มีหมวดที่คาดว่าจะเกินงบ');
+  setText(`${prefix}ForecastCardOver`,stats.forecastCardOver>0.004?`คาดว่าเกินงบในหมวด ${money(stats.forecastCardOver)}`:'ไม่มีหมวดที่คาดว่าจะเกินงบ');
   const notes=[];
   if(stats.unbudgetedPlanned>0.004) notes.push(`Planned นอกหมวดงบ ${money(stats.unbudgetedPlanned)} (${stats.unbudgetedPlanCount} รายการ)`);
   if(stats.unbudgetedActual>0.004) notes.push(`รายจ่ายจริงนอกหมวดงบ ${money(stats.unbudgetedActual)}`);
   const note=$(`${prefix}ForecastNote`);
   if(note) note.textContent=notes.length?`${notes.join(' · ')} — รวมในภาพคาดการณ์แล้ว แต่ไม่มีซองงบรองรับ`:'คำนวณแยกตามหมวดและช่องทาง ไม่หักกลบ Cash/Bank กับ Credit Card';
-  $(`${prefix}ForecastCashOver`).classList.toggle('negative',stats.forecastCashOver>0.004);
-  $(`${prefix}ForecastCardOver`).classList.toggle('negative',stats.forecastCardOver>0.004);
+  $(`${prefix}ForecastCashOver`).classList.toggle('negative',false);
+  $(`${prefix}ForecastCardOver`).classList.toggle('negative',false);
 }
 function renderMiniReports() {
   const [year,month]=selectedMonth.split('-').map(Number),points=[];
@@ -568,16 +569,21 @@ function renderTransactions() {
 }
 function renderBudget() {
   $('budgetMonth').value=selectedMonth;syncMonthPickerLabels(selectedMonth);
-  const stats=monthBudgetStats(),cats=stats.cats;
-  setText('budgetTotal',money(stats.total));setText('budgetCashTotal',money(stats.cashTotal));setText('budgetCardTotal',money(stats.cardTotal));setText('budgetActual',money(stats.actual));setText('budgetRemaining',money(stats.surplus));setText('budgetPlanned',money(stats.planned));
-  renderForecastSummary('budget',stats);
+  const stats=monthBudgetStats(),cats=stats.cats,flow=monthCashflowSummary(selectedMonth);
+  setText('budgetIncome',money(flow.income));setText('budgetExpense',money(flow.expense));setText('budgetNet',money(flow.net));
+  $('budgetNet').classList.toggle('negative',flow.net<0);$('budgetNet').classList.toggle('positive',flow.net>=0);
+  const budgetedActual=stats.rows.reduce((sum,r)=>sum+r.cash.actual+r.card.actual,0);
+  const budgetedPlanned=stats.rows.reduce((sum,r)=>sum+r.cash.planned+r.card.planned,0);
+  setText('budgetTotal',money(stats.total));setText('budgetCashTotal',money(stats.cashTotal));setText('budgetCardTotal',money(stats.cardTotal));setText('budgetActual',money(budgetedActual));setText('budgetRemaining',money(stats.total-budgetedActual));setText('budgetPlanned',money(budgetedPlanned));
   const visibleCats=stats.rows.filter(r=>r.cash.budget>0||r.card.budget>0||r.cash.actual+r.card.actual>0);
   setText('categoryCount',`${visibleCats.length} หมวด`);
-  $('budgetAlert').hidden=!stats.overCount;
-  $('budgetAlert').textContent=stats.overCount?`⚠️ เกินงบ ${stats.overCount} ซองงบ รวม ${money(stats.over)} — Cash/Bank และ Credit Card แยกวงเงิน ไม่มีการโยกงบ` :'';
-  $('budgetCategories').innerHTML=visibleCats.map(r=>renderCategoryCard(r.cat)).join('') || '<div class="empty">ยังไม่ได้ตั้งวงเงินในเดือนนี้ กด “Template” เพื่อกำหนดงบของแต่ละหมวด</div>';
+  $('budgetCategories').innerHTML=visibleCats.map(r=>renderCategoryCard(r.cat)).join('') || '<div class="empty">ยังไม่มีหมวดงบ เริ่มต้นด้วยการเพิ่มหมวดหรือเลือก Template</div>';
+  const unallocated=round2(stats.unbudgetedActual);
+  setText('budgetUnallocatedAmount',money(unallocated));
+  setText('budgetUnallocatedNote',`รายจ่ายจริงนอกงบ · Planned นอกงบ ${money(stats.unbudgetedPlanned)} · ไม่ถือเป็นเกินงบ`);
+  $('budgetUnallocated').hidden=unallocated<=0.004&&stats.unbudgetedPlanned<=0.004;
   const plans=occurrencesForMonth();
-  $('plannedList').innerHTML=plans.map(p=>`<article class="simple-row"><span class="row-icon">${escapeHtml(iconFor(p.category||p.name))}</span><span class="row-main"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.category||p.name)} · ${escapeHtml(p.occurrenceDate)} · ${p.method==='card'?'Card':p.method==='bank'?'Bank':'Cash'}</small></span><span class="row-value"><b>${money(p.amount)}</b><details class="row-action-menu"><summary>จัดการ</summary><span class="row-action-options"><button class="mini-link" data-record-plan="${escapeHtml(p.id)}" data-occ-month="${escapeHtml(selectedMonth)}">บันทึกจริง</button><button class="mini-link" data-edit-plan="${escapeHtml(p.id)}">แก้ไขแผน</button><button class="mini-link danger-text" data-cancel-plan="${escapeHtml(p.id)}">${p.repeat&&p.repeat!=='once'?'หยุดแผน':'ยกเลิก'}</button></span></details></span></article>`).join('') || '<div class="empty">ยังไม่มีแผนรายจ่ายในเดือนนี้</div>';
+  $('plannedList').innerHTML=plans.map(p=>`<article class="simple-row"><span class="row-icon">${escapeHtml(iconFor(p.category||p.name))}</span><span class="row-main"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.category||p.name)} · ${escapeHtml(p.occurrenceDate)} · ${p.method==='card'?'Credit Card':p.method==='bank'?'Bank':'Cash'}</small></span><span class="row-value"><b>${money(p.amount)}</b><details class="row-action-menu"><summary>จัดการ</summary><span class="row-action-options"><button class="mini-link" data-record-plan="${escapeHtml(p.id)}" data-occ-month="${escapeHtml(selectedMonth)}">บันทึกจริง</button><button class="mini-link" data-edit-plan="${escapeHtml(p.id)}">แก้ไขแผน</button><button class="mini-link danger-text" data-cancel-plan="${escapeHtml(p.id)}">${p.repeat&&p.repeat!=='once'?'หยุดแผน':'ยกเลิก'}</button></span></details></span></article>`).join('') || '<div class="empty">ยังไม่มี Planned · เพิ่มแผนได้เมื่อมีค่าใช้จ่ายที่ต้องการติดตาม</div>';
   const closed=state.monthlyClosings[selectedMonth];
   setText('closingStatusText',closed?.status==='closed'?`ปิดเดือนแล้ว · Savings Cash/Bank ${money(closed.transferAmount||0)}`:'ตรวจสอบยอด Cash/Bank หลังหัก Planned ก่อนบันทึกเข้า Savings');
   $('reviewClosingBtn').textContent=closed?.status==='closed'?'ดูสรุปการปิดเดือน →':'ตรวจสอบ →';

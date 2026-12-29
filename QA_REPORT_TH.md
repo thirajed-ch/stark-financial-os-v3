@@ -1,4 +1,8 @@
-# STARK 3.2.0 — Smart Finance Experience QA Report
+# STARK 3.3.0 — QA Report
+
+ปรับหน้า Budget ให้ใช้งานง่ายบน iPhone โดยคง Storage Key และ Schema 5
+
+# STARK 3.3.0 — Simple Budget Mobile UI QA Report
 
 วันที่ตรวจสอบ: 29 ธันวาคม 2026
 
@@ -6,33 +10,28 @@
 
 | รายการ | ผล |
 |---|---|
-| JavaScript Syntax (`node --check app.js`) | PASS |
-| Logic Regression (`node --test tests/*.test.js`) | PASS — 2 suites, 0 failures |
-| DOM/UI smoke test | PASS — ตรวจ ID ไม่ซ้ำและองค์ประกอบใหม่ครบ |
-| Version / cache-busting references | PASS — HTML, CSS, JS และ Manifest เป็น 3.2.0 |
-| Quick Entry static contract | PASS — type, amount, category, method, recent-use และ save-another |
-| Actual income / expense summary regression | PASS — รายรับประจำ/พิเศษ, expense grouping, ไม่รวม VOID / payment ซ้ำ และระบุว่าส่วนต่างไม่ใช่ยอดเงินในบัญชี |
-| Quick Planned static / behavior checks | PASS — default month, one-time schedule, category chips และ conditional end date |
+| JavaScript Syntax | PASS — `node --check app.js` |
+| Logic regression | PASS — ตรวจสูตรงบ, Planned, ช่องทางชำระ และ Savings Ledger |
+| DOM/UI smoke test | PASS — HTML IDs ไม่ซ้ำและทุก ID ที่ JavaScript เรียกมีอยู่ |
+| Version / cache-busting | PASS — HTML, CSS, JS และ Manifest เป็น 3.3.0 |
+| Budget UI structure | PASS — แยกเงินจริง / งบจัดสรร / หมวดงบ / นอกงบ / Planned |
+| Forecast classification | PASS — รายจ่ายนอกงบไม่ถูกรวมเป็นยอดเกินงบของซอง |
 | Storage Key / Schema | คงเดิม — `stark_financial_os_v3_core` / Schema 5 |
-| iPhone CSS | PASS — safe-area, touch targets, 16px fields, responsive sheet |
 | Browser visual screenshot | NOT RUN — ยังไม่มีการยืนยันภาพจาก Chromium runtime |
 | iPhone Safari จริง | NOT RUN — ต้องตรวจบนอุปกรณ์จริง |
 
-## การปรับปรุง 3.2.0
+## การปรับปรุง 3.3.0
 
-1. Dashboard แยกสรุปรายรับ–รายจ่ายจริง (รายรับจริง, รายจ่ายจริง, ส่วนต่างรายรับ–รายจ่าย, รายจ่ายตามหมวด) ออกจากงบจัดสรรและ Planned
-2. คำว่า “งบจัดสรร” ใช้สำหรับวงเงินที่แบ่งตามหมวด/ช่องทาง ไม่สื่อว่าเป็นเงินสดที่มีอยู่
-3. แสดง Cash/Bank และ Credit Card แยกจากกันทั้งงบจัดสรรและ Forecast
-4. แผนการใช้จ่ายแสดงยอด Planned รวมตามหมวด พร้อมรายละเอียดรายการในหน้า Budget Detail
-5. ฟอร์ม Planned แบบย่อ: เลือกหมวด/ช่องทาง/ความถี่แบบปุ่ม; ค่าเริ่มต้นเป็นครั้งเดียวและวันในเดือนที่เลือก; วันสิ้นสุดและหมายเหตุอยู่ในรายละเอียดเพิ่มเติม
-6. ฟอร์ม Quick Add จัดลำดับให้จำนวนเงินเป็นช่องหลัก; รายละเอียดเพิ่มเติม เช่น วันที่และหมายเหตุไม่บังคับเปิดทุกครั้ง
-7. ใช้รายการจ่ายล่าสุดเพื่อเติมข้อมูลซ้ำ และตั้งค่าหมวด/ช่องทางเริ่มต้นจากธุรกรรมล่าสุดที่ยังมีหมวดในเดือนเป้าหมาย
-8. เพิ่ม “บันทึก + เพิ่มรายการต่อ” สำหรับกรอกหลายรายการต่อเนื่อง
-9. การเปลี่ยนวันที่ในฟอร์มไม่เปลี่ยนเดือนหลักทันที; เปลี่ยนเมื่อบันทึกสำเร็จ
-10. หลีกเลี่ยงการสร้าง Budget ย้อนหลังจาก Template ปัจจุบันในเดือนปิดที่ไม่มี Monthly Budget
-11. กรองรายการใช้ซ้ำให้เหลือเฉพาะหมวดที่มีงบในเดือนเป้าหมาย และไม่เปิดรายละเอียดเพิ่มอัตโนมัติสำหรับรายรับ
-12. รักษาหมวด Planned เดิมที่ไม่มีอยู่ในงบไว้เมื่อเปิดแก้ไข พร้อมแจ้งเตือนแทนการเปลี่ยนหมวดเงียบ ๆ
-13. คง Storage Key และ Schema 5 เพื่อรักษาข้อมูลเดิม
+1. ออกแบบหน้า Budget ใหม่ให้เรียงตามลำดับการตัดสินใจ: สรุปรายรับ–รายจ่ายจริง → งบจัดสรร → หมวดงบ → รายการนอกงบ → Planned
+2. สรุป Actual Income, Actual Expense และส่วนต่างไว้ในการ์ดเดียว โดย Actual Expense รวมรายจ่ายที่ไม่ได้จัดสรรงบด้วย
+3. แสดง Budget Allocation รวม พร้อม Cash/Bank และ Credit Card แยกกัน
+4. แยกยอดใช้จริงในงบออกจากรายจ่ายจริงนอกงบ เพื่อไม่ให้ตัวเลขงบจัดสรรคลาดเคลื่อน
+5. การ์ดหมวดแสดงวงเงิน ใช้จริง Planned และคาดว่าเหลือ/เกิน พร้อมสถานะที่อ่านง่าย
+6. รายการนอกงบแสดงเป็นข้อมูลกลาง ไม่ใช้สีแดง และไม่ถูกรวมเป็นยอดเกินงบจริง
+7. ย้ายรายการ Planned ไปไว้ในส่วนพับเก็บได้ ลดความยาวหน้า Budget แต่ยังเพิ่ม/แก้ไข/บันทึกจริง/ยกเลิกได้
+8. Forecast overage นับเฉพาะ Planned ที่ทำให้ซองงบที่จัดสรรไว้เกินจริง โดยแยกยอด Planned นอกงบออกจากยอดดังกล่าว
+9. คง Storage Key และ Schema 5 ไม่ล้าง ไม่ย้าย และไม่เขียนทับข้อมูลผู้ใช้
+10. คงหน้า Budget Detail, Quick Add, Template, ปิดเดือน, Savings Ledger และ Backup/Restore เดิม
 
 ## ข้อจำกัด QA
 
