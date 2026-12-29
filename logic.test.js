@@ -6,7 +6,7 @@ const source = fs.readFileSync(__dirname + '/../app.js', 'utf8').replace('init()
   addMonthBudgetIfMissing, syncClosedMonth, state:()=>state,
   setState:(v)=>{state=v;}, setMonth:(v)=>{selectedMonth=v;},
   occurrencesForMonth, categoryState, validateBackup, syncClosedMonths, validDate, validMonth, openingClosing, closeMonth, renderCategoryCard, syncScheduleCompletion, reconcileClosedMonthsOnStartup, hasUnbudgetedCash, isBudgetedCategory, closedMonthHasUnbudgetedCash, hasUnbudgetedClosedCashPlan,
-  financialTotals, calculateRetirementProjection, validateRetirementAssumptions, goalMetrics, importWorkbookSeed, JARVIS_WORKBOOK_SEED, workbookActuals, renderMonthlyPlan, normalizeMonthlyPlans, normalizeUiPreferences, auditStateModels, syncPortfolioHoldingForAsset, recalculateMonthlyPlan, reconcilePortfolioHoldings, applyDashboardPreset, DASHBOARD_PRESETS
+  financialTotals, calculateRetirementProjection, validateRetirementAssumptions, goalMetrics, importWorkbookSeed, JARVIS_WORKBOOK_SEED, workbookActuals, renderMonthlyPlan, monthlyPlanLinePresentation, normalizeMonthlyPlans, normalizeUiPreferences, auditStateModels, syncPortfolioHoldingForAsset, recalculateMonthlyPlan, reconcilePortfolioHoldings, applyDashboardPreset, DASHBOARD_PRESETS
 };\n})();`);
 if (source === fs.readFileSync(__dirname + '/../app.js','utf8')) throw new Error('Test export hook not found');
 if (!source.includes("const KEY = 'stark_financial_os_v3_core';") || !source.includes('const SCHEMA = 5;')) throw new Error('V3 storage namespace or schema unexpectedly changed');
@@ -226,7 +226,7 @@ const voidCategoryState={schemaVersion:5,transactions:[{id:'void-old',type:'expe
 t.setState(t.normalizeState(voidCategoryState));const removeVoid=t.removeMonthCategory('unused-cat','2027-01');if(!removeVoid.ok)throw new Error('VOID transaction should not block removal of an unused category');
 // Integrity diagnostics report dangling relationships instead of silently ignoring them.
 const dangling={...voidCategoryState,portfolioHoldings:[{id:'dangling',assetId:'missing-asset',name:'Broken link',category:'investment',reportedValue:100}]};t.setState(t.normalizeState(dangling));if(!t.auditStateModels().warnings.some(x=>x.includes('ไม่มีสินทรัพย์ต้นทาง')))throw new Error('Model integrity audit did not detect a dangling portfolio link');
-console.log(JSON.stringify({status:'PASS',release:'4.1.0',schema:5,expected,forecast:{planned:forecast.planned,cashRemaining:forecast.forecastCashRemaining,cashOver:forecast.forecastCashOver,cardRemaining:forecast.forecastCardRemaining,cardOver:forecast.forecastCardOver,unbudgetedPlanned:forecast.unbudgetedPlanned},januaryExample:{budget:jan.total,planned:jan.planned,cashRemaining:jan.forecastCashRemaining,cardRemaining:jan.forecastCardRemaining},ledger,templateAllocation:next,schema4Recovery:row4},null,2));
+console.log(JSON.stringify({status:'PASS',release:'4.1.1',schema:5,expected,forecast:{planned:forecast.planned,cashRemaining:forecast.forecastCashRemaining,cashOver:forecast.forecastCashOver,cardRemaining:forecast.forecastCardRemaining,cardOver:forecast.forecastCardOver,unbudgetedPlanned:forecast.unbudgetedPlanned},januaryExample:{budget:jan.total,planned:jan.planned,cashRemaining:jan.forecastCashRemaining,cardRemaining:jan.forecastCardRemaining},ledger,templateAllocation:next,schema4Recovery:row4},null,2));
 
 // 3.1.7 UX/data-management regression tests.
 const visibility=[
@@ -336,3 +336,18 @@ const dashboardState={uiPreferences:t.normalizeUiPreferences(null)};t.setState(d
 const minimalPortfolioState={assets:[],portfolioHoldings:[]};t.setState(minimalPortfolioState);t.syncPortfolioHoldingForAsset({id:'new-cash',kind:'asset',category:'cash',name:'New Wallet',value:250});if(t.state().portfolioHoldings.length!==1)throw new Error('Portfolio sync should initialize an absent collection safely');
 const noDoubleCount={assets:[{id:'cash-1',kind:'asset',category:'cash',name:'Bank',value:1000},{id:'pvd-1',kind:'asset',category:'retirement',name:'PVD',value:800}],portfolioHoldings:[{id:'hold-1',assetId:'cash-1',name:'Bank',category:'cash',reportedValue:1000}]};t.setState(noDoubleCount);if(t.financialTotals().assets!==1800||t.financialTotals().portfolio!==1000||t.financialTotals().netWorth!==1800)throw new Error('Portfolio projection was double-counted in Net Worth');
 console.log(JSON.stringify({status:'PASS',modelRelationshipAudit:'PASS',dashboardPresets:'PASS',dashboardPreferencesNormalization:'PASS',portfolioCollectionRecovery:'PASS'}));
+
+// 4.1.1 — Monthly Plan line icons and semantic labels.
+const monthlyPlanVisualChecks=[
+  ['Life Insurance (1/4)','Fixed expense','🛡️','ประกันชีวิต'],
+  ['Car Insurance (1/6)','Fixed expense','🚗','ประกันรถยนต์'],
+  ['Mobile Internet','Fixed expense','📱','มือถือและเครือข่าย'],
+  ['Home Internet','Fixed expense','🌐','อินเทอร์เน็ตบ้าน'],
+  ['Netflix','Fixed expense','🎬','สมาชิกและสตรีมมิง'],
+  ['Fitness','Fixed expense','🏋️','ฟิตเนสและกีฬา'],
+  ['Family Spending','Fixed expense','❤️','ครอบครัว'],
+  ['Gold','Savings / investment','🪙','ทองคำ'],
+  ['K-US500X-A(A)','Savings / investment','📈','การลงทุน']
+];
+for(const [name,group,icon,label] of monthlyPlanVisualChecks){const actual=t.monthlyPlanLinePresentation(name,group);if(actual.icon!==icon||actual.label!==label)throw new Error(`Monthly Plan presentation mismatch for ${name}: ${JSON.stringify(actual)}`);}
+console.log(JSON.stringify({status:'PASS',release:'4.1.1',monthlyPlanIcons:'PASS',mappedExamples:monthlyPlanVisualChecks.length}));

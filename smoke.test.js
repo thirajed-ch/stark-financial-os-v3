@@ -15,11 +15,11 @@ for (const match of js.matchAll(/\$\('([^']+)'\)/g)) {
 for (const asset of ['stark.css', 'app.js', 'manifest.webmanifest', 'icon.svg']) {
   if (!fs.existsSync(path.join(root, asset))) throw new Error(`Missing local asset: ${asset}`);
 }
-if (!html.includes('STARK Financial OS 4.1.0') || !html.includes('app.js?v=4.1.0') || !html.includes('stark.css?v=4.1.0')) {
+if (!html.includes('STARK Financial OS 4.1.1') || !html.includes('app.js?v=4.1.1') || !html.includes('stark.css?v=4.1.1')) {
   throw new Error('UI version/cache-busting version is inconsistent');
 }
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
-if (manifest.name !== 'STARK Financial OS 4.1.0') throw new Error('Manifest version is inconsistent');
+if (manifest.name !== 'STARK Financial OS 4.1.1') throw new Error('Manifest version is inconsistent');
 const css = fs.readFileSync(path.join(root, 'stark.css'), 'utf8');
 if (!css.includes('min-height:49px') || !css.includes('env(safe-area-inset-bottom)') || !css.includes('font-size:16px')) throw new Error('iPhone mobile UX styles are incomplete');
 if (!js.includes('validateRetirementAssumptions') || !js.includes('readRetirementInputs') || !js.includes('...(existingPlan||{})')) throw new Error('Retirement validation or Multi-date group preservation missing');
@@ -187,6 +187,7 @@ const monthlyPlanState={schemaVersion:5,transactions:[],budgets:{},assets:[],pla
 context.__STARK_TEST__.setState(monthlyPlanState);elements.get('monthlyPlanMonth').value='2027-01';context.__STARK_TEST__.renderMonthlyPlan();
 let planHtml=elements.get('monthlyPlanContent').innerHTML;
 if(!planHtml.includes('ยังไม่มี Actual')||!planHtml.includes('฿52,550'))throw new Error('Monthly Plan must preserve NO ACTUALS and show total planned outflow');
+if(!planHtml.includes('class="monthly-plan-line"')||!planHtml.includes('class="monthly-plan-line-icon"')||!planHtml.includes('data-edit-month-line=')||!planHtml.includes('data-delete-month-line=')||!planHtml.includes('2 รายการ'))throw new Error('Monthly Plan rendered line cards, accessible actions or group count are missing');
 monthlyPlanState.transactions.push({id:'plan-income',type:'income',amount:52980,date:'2027-01-01',status:'ACTUAL'},{id:'plan-expense',type:'expense',amount:30000,date:'2027-01-02',status:'ACTUAL'},{id:'plan-saving',type:'saving',amount:17000,date:'2027-01-03',status:'ACTUAL'});
 context.__STARK_TEST__.renderMonthlyPlan();planHtml=elements.get('monthlyPlanContent').innerHTML;
 if(!planHtml.includes('฿47,000')||!planHtml.includes('฿5,980')||!planHtml.includes('฿-5,550'))throw new Error('Monthly Plan actual outflow / net / variance reconciliation is incorrect');
@@ -218,8 +219,12 @@ for(const id of ['addMonthlyPlanMonthBtn','copyMonthlyPlanMonthBtn','monthlyPlan
 if(!shippedApp.includes('function createMonthlyPlanMonth')||!shippedApp.includes('function openMonthlyPlanMonthDialog')) throw new Error('Monthly Plan month creation/copy handlers are missing');
 if(!shippedApp.includes("mode:alreadyImported?'fill-missing':'initial'")) throw new Error('Workbook re-review history mode is missing');
 
-// 4.1.0 Dashboard presets, visibility controls and model audit panel are shipped in the document.
+// 4.1.1 Dashboard presets, visibility controls and model audit panel are shipped in the document.
 for(const preset of ['simple','full','wealth'])if(!shippedHtml.includes(`data-dashboard-preset=\"${preset}\"`))throw new Error(`Missing Dashboard preset: ${preset}`);
 for(const section of ['networth','cashflow','allocation','forecast','categories','planned','recent','modules','trends'])if(!shippedHtml.includes(`data-dashboard-section=\"${section}\"`))throw new Error(`Missing Dashboard section: ${section}`);
 for(const id of ['dashboardExpandAllBtn','dashboardCollapseAllBtn','dashboardResetBtn','modelIntegrityStatus','modelIntegrityCounts','modelIntegrityWarnings'])if(!shippedHtml.includes(`id=\"${id}\"`))throw new Error(`Missing model/dashboard control: ${id}`);
 if(!shippedApp.includes('function applyDashboardPreset')||!shippedApp.includes('function auditStateModels'))throw new Error('Dashboard preset or full model audit logic is missing');
+
+// 4.1.1 Monthly Plan list hierarchy, accessible actions and per-item icon mapping.
+if(!shippedApp.includes('function monthlyPlanLinePresentation')||!shippedApp.includes('class=\"monthly-plan-line\"')||!shippedApp.includes('class=\"plan-group-label\"')||!shippedApp.includes('aria-label=\"แก้ไข ${safeName}\"'))throw new Error('Monthly Plan item presentation or accessible actions are missing');
+for(const cssToken of ['.monthly-plan-line{','.monthly-plan-line-icon{','.monthly-plan-line-actions{','.plan-group-label{','.plan-action-btn{'])if(!css.includes(cssToken))throw new Error(`Missing Monthly Plan mobile UI style: ${cssToken}`);
