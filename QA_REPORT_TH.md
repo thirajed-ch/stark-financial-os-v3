@@ -1,52 +1,56 @@
-# STARK 3.1.1 — QA Report
+# STARK 3.1.2 — QA Report
 
 วันที่ตรวจสอบ: 29 ธันวาคม 2026
 
-## ผลตรวจ
+## ผลตรวจที่รันกับแพ็กเกจ 3.1.2
 
 | รายการ | ผล |
 |---|---|
 | JavaScript syntax (`node --check app.js`) | PASS |
+| Logic regression suite (`node tests/logic.test.js`) | PASS |
 | Migration จาก Schema 3 | PASS |
 | Recovery จาก Schema 4 โดยอ่านข้อมูล Cash/Card เดิม | PASS |
 | Auto allocation จาก Template ทั้ง 2 ช่องทาง | PASS |
-| แยก Actual Cash/Bank กับ Credit Card | PASS |
-| แยก Planned Expenses ตามช่องทางชำระ | PASS |
-| Over Budget ติดลบเฉพาะช่องทางและไม่โยกงบ | PASS |
-| Monthly Closing รวมเฉพาะยอดบวกแยกซองงบ | PASS |
-| ป้องกันการเพิ่ม Template ลงเดือนที่ปิดแล้ว | PASS |
-| Savings Ledger sync ซ้ำโดยไม่สร้างรายการซ้ำ | PASS |
-| UI test บน Chromium viewport 393×852 และ 320×740 CSS px | PASS |
-| JavaScript page errors ใน UI test | 0 |
-| Horizontal overflow ใน viewport ที่ทดสอบ | ไม่พบ |
+| Planned รวมทุก occurrence ของเดือน แม้ชื่อหมวดไม่อยู่ใน Template | PASS |
+| Matching ชื่อหมวดที่มีช่องว่างเกิน | PASS |
+| Forecast คิด Actual + Planned แยก Cash/Bank และ Credit Card | PASS |
+| Forecast ไม่หักกลบข้ามหมวดหรือข้ามช่องทาง | PASS |
+| รายการ Planned/Actual นอกหมวดงบถูกแสดงเป็นยอดนอกงบ | PASS |
+| Savings Ledger sync ซ้ำโดยไม่สร้างรายการซ้ำ | PASS (ชุดทดสอบเดิม) |
+| Storage Key และ Schema เดิม | PASS — `stark_financial_os_v3_core`, Schema 5 |
+| Chromium visual test รอบ 3.1.2 | NOT RUN — browser process ไม่พร้อมตอบสนองในสภาพแวดล้อมทดสอบนี้ |
+| iPhone Safari จริง | NOT RUN |
 
-## ชุดข้อมูลจำลองที่ใช้ตรวจ
+## ตัวอย่าง Planned จากเคสผู้ใช้
 
-หมวดค่าใช้จ่ายประจำวัน:
+เดือนมกราคม 2570 (ข้อมูลจำลองเพื่อทดสอบ ไม่ใช่ข้อมูลจริงในบัญชีผู้ใช้):
 
-- งบ Cash/Bank: 5,000 บาท
-- งบ Credit Card: 3,000 บาท
-- Actual Cash/Bank: 1,200 บาท (เงินสด 1,000 + ธนาคาร 200)
-- Actual Credit Card: 3,500 บาท
-- Planned Cash/Bank: 700 บาท
-- Planned Credit Card: 400 บาท
+- Party Baan N' Pim — 400 บาท (Cash/Bank)
+- ค่าอาหาร — 120 บาท (Cash/Bank)
+- ค่าอาหาร — 200 บาท (Credit Card)
+- Planned รวม 720 บาท: Cash/Bank 520 บาท, Credit Card 200 บาท
+- งบจำลองรวม 16,000 บาท; ไม่มี Actual ในตัวอย่าง
 
-ผลที่คาดหวังและได้รับ:
+ผล Forecast:
 
-- Cash/Bank เหลือ 3,800 บาท
-- Credit Card เกินงบ 500 บาท
-- Planned Expenses รวม 1,100 บาท แยกตามช่องทาง
-- Savings ที่เตรียมบันทึกเมื่อปิดเดือน: 3,800 บาท
-- ยืนยันว่าการเพิ่มหมวดใน Template หลังปิดเดือนจะไม่แก้ไขงบของเดือนที่ปิดแล้ว
-- ยอดเกินงบบัตร 500 บาทไม่ถูกหักกับยอด Cash/Bank ที่เหลือ
+- Cash/Bank คาดว่าเหลืองบ 10,480 บาท
+- Credit Card คาดว่าเหลืองบ 4,800 บาท
+- รวมยอดคงเหลือที่แสดง 15,280 บาท
+
+## Regression: หมวดนอกงบและงบเกิน
+
+ทดสอบกรณี Cash/Bank มีงบเหลือ แต่ Credit Card เกินงบ รวมถึง Planned 250 บาทที่ใช้หมวดไม่มีใน Template ผลคือรายการยังถูกรวมใน Planned และแสดงเป็นยอดนอกงบ โดยไม่ใช้ยอด Cash/Bank ไปหักล้างยอด Credit Card
 
 ## ขอบเขตที่ยังไม่ได้ทดสอบ
 
-- ยังไม่ได้ทดสอบบน iPhone จริงหรือ Safari จริง การทดสอบ UI เป็น Chromium ที่จำลอง viewport และ touch
-- ยังไม่ได้ deploy ไป GitHub Pages
+- ยังไม่ได้ทดสอบบน iPhone จริงหรือ Safari จริง
+- ยังไม่ได้รัน visual browser test รอบ 3.1.2 และยังไม่ได้ตรวจ horizontal overflow ด้วย browser ในรอบนี้
+- ยังไม่ได้ deploy หรือ commit ไป GitHub Pages; การเชื่อมต่อ GitHub ที่ใช้ก่อนหน้านี้ปฏิเสธ write request (HTTP 403)
 - การบันทึก Savings เป็น Savings Ledger ภายใน STARK ไม่ใช่คำสั่งโอนเงินจริงผ่านธนาคาร
-- หากข้อมูล Backup Schema 4 ไม่มี legacy Cash/Card arrays เหลืออยู่ ระบบคงยอดรวมเดิมไว้ที่ Cash/Bank เพื่อไม่ให้ยอดสูญหาย ต้องตรวจสอบ Template หลัง migrate
 
-## สถานะการเผยแพร่
+## การคุ้มครองข้อมูล
 
-แพ็กเกจนี้สร้างและทดสอบในเครื่องแล้ว แต่ยังไม่ได้ commit หรือเผยแพร่ไปยัง GitHub Repository เนื่องจากการเชื่อมต่อในรอบนี้ไม่มีสิทธิ์เขียน branch ของ Repository
+- ไม่เปลี่ยน Storage Key `stark_financial_os_v3_core`
+- ไม่เพิ่มเลข Schema; ยังคง Schema 5
+- ไม่ลบข้อมูล Planned, transactions, assets, budgets, savings ledger หรือ monthly closing ที่มีอยู่
+- แนะนำให้ Export Backup ใน Settings ก่อนอัปโหลดไฟล์ทับทุกครั้ง

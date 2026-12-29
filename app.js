@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 
-// STARK 3.1.1 — retains the V3 storage key and migrates schema 3 in place.
+// STARK 3.1.2 — complete Planned totals and channel-separated end-of-month forecast.
 const KEY = 'stark_financial_os_v3_core';
 const SCHEMA = 5;
 const $ = id => document.getElementById(id);
@@ -213,13 +213,14 @@ function occurrencesForMonth(month=selectedMonth) {
   }
   return out.sort((a,b)=>a.occurrenceDate.localeCompare(b.occurrenceDate));
 }
+function categoryKey(value) { return String(value??'').normalize('NFC').trim().toLocaleLowerCase(); }
 function categoryActual(categoryId,channel,month=selectedMonth) {
   const cat=getMonthBudget(month).find(x=>x.id===categoryId);if(!cat)return 0;
-  return sum(monthTransactions(month).filter(actual),t=>t.type==='expense'&&t.category===cat.name&&paymentChannel(t.method)===channel);
+  return sum(monthTransactions(month).filter(actual),t=>t.type==='expense'&&categoryKey(t.category)===categoryKey(cat.name)&&paymentChannel(t.method)===channel);
 }
 function categoryPlanned(categoryId,channel,month=selectedMonth) {
   const cat=getMonthBudget(month).find(x=>x.id===categoryId);if(!cat)return 0;
-  return sum(occurrencesForMonth(month),p=>(p.category||p.name)===cat.name&&paymentChannel(p.method)===channel);
+  return sum(occurrencesForMonth(month),p=>categoryKey(p.category||p.name)===categoryKey(cat.name)&&paymentChannel(p.method)===channel);
 }
 function categoryState(cat,channel,month=selectedMonth) {
   const actualValue=categoryActual(cat.id,channel,month),planned=categoryPlanned(cat.id,channel,month),budget=budgetAmount(cat,channel);
@@ -229,11 +230,24 @@ function categoryState(cat,channel,month=selectedMonth) {
 function monthBudgetStats(month=selectedMonth) {
   const cats=getMonthBudget(month),rows=cats.map(c=>({cat:c,cash:categoryState(c,'cash',month),card:categoryState(c,'card',month)}));
   const cashTotal=cats.reduce((s,c)=>s+budgetAmount(c,'cash'),0),cardTotal=cats.reduce((s,c)=>s+budgetAmount(c,'card'),0),total=cashTotal+cardTotal;
-  const cashActual=rows.reduce((s,r)=>s+r.cash.actual,0),cardActual=rows.reduce((s,r)=>s+r.card.actual,0),actualValue=cashActual+cardActual;
-  const plannedCash=rows.reduce((s,r)=>s+r.cash.planned,0),plannedCard=rows.reduce((s,r)=>s+r.card.planned,0),planned=plannedCash+plannedCard;
+  const tx=monthTransactions(month).filter(actual),plans=occurrencesForMonth(month);
+  // Count all actual expenses and all planned occurrences at month level, including unmatched categories.
+  const cashActual=sum(tx,t=>t.type==='expense'&&t.method!=='card'),cardActual=sum(tx,t=>t.type==='expense'&&t.method==='card'),actualValue=cashActual+cardActual;
+  const plannedCash=sum(plans,p=>paymentChannel(p.method)==='cash'),plannedCard=sum(plans,p=>paymentChannel(p.method)==='card'),planned=plannedCash+plannedCard;
+  const categoryNames=new Set(cats.map(c=>categoryKey(c.name)));
+  const isBudgeted=value=>categoryNames.has(categoryKey(value));
+  const unbudgetedPlans=plans.filter(p=>!isBudgeted(p.category||p.name));
+  const unbudgetedTx=tx.filter(t=>t.type==='expense'&&!isBudgeted(t.category));
+  const unbudgetedPlannedCash=sum(unbudgetedPlans,p=>paymentChannel(p.method)==='cash'),unbudgetedPlannedCard=sum(unbudgetedPlans,p=>paymentChannel(p.method)==='card');
+  const unbudgetedActualCash=sum(unbudgetedTx,t=>t.method!=='card'),unbudgetedActualCard=sum(unbudgetedTx,t=>t.method==='card');
+  // Positive remainder and overage are reported separately per category envelope; never net across categories/channels.
+  const forecastCashRemaining=rows.reduce((s,r)=>s+Math.max(0,r.cash.remaining-r.cash.planned),0);
+  const forecastCardRemaining=rows.reduce((s,r)=>s+Math.max(0,r.card.remaining-r.card.planned),0);
+  const forecastCashOver=rows.reduce((s,r)=>s+Math.max(0,r.cash.planned-r.cash.remaining),0)+unbudgetedPlannedCash+unbudgetedActualCash;
+  const forecastCardOver=rows.reduce((s,r)=>s+Math.max(0,r.card.planned-r.card.remaining),0)+unbudgetedPlannedCard+unbudgetedActualCard;
   const envelopes=rows.flatMap(r=>[r.cash,r.card]);
   const surplus=envelopes.reduce((s,x)=>s+Math.max(0,x.remaining),0),over=envelopes.reduce((s,x)=>s+Math.max(0,-x.remaining),0),overCount=envelopes.filter(x=>x.over).length;
-  return {cats,rows,total,cashTotal,cardTotal,actual:actualValue,cashActual,cardActual,planned,plannedCash,plannedCard,surplus,over,overCount,forecast:actualValue+planned};
+  return {cats,rows,total,cashTotal,cardTotal,actual:actualValue,cashActual,cardActual,planned,plannedCash,plannedCard,surplus,over,overCount,forecast:actualValue+planned,forecastCashRemaining,forecastCardRemaining,forecastCashOver,forecastCardOver,unbudgetedPlanned:unbudgetedPlannedCash+unbudgetedPlannedCard,unbudgetedActual:unbudgetedActualCash+unbudgetedActualCard,unbudgetedPlanCount:unbudgetedPlans.length};
 }
 function ledgerBalance(month,categoryId,channel='cash') {
   return round2(state.savingsLedger.filter(x=>x.month===month&&x.categoryId===categoryId&&(x.channel||'cash')===channel).reduce((s,x)=>s+Number(x.amount||0),0));
@@ -296,6 +310,19 @@ function renderCategoryCard(cat,month=selectedMonth) {
   const channelLine=(label,s,color)=>`<div class="channel-budget-line"><span class="channel-budget-label">${label}</span><span class="channel-budget-value ${s.over?'negative':''}">${money(s.actual)} / ${money(s.budget)}</span><span class="channel-budget-rem ${s.over?'negative':''}">${s.over?'เกิน':'เหลือ'} ${money(Math.abs(s.remaining))}</span><span class="progress-track"><i class="${s.over?'over':''}" style="width:${progressWidth(s.actual,s.budget)}%;background:${color}"></i></span></div>`;
   return `<button type="button" class="category-card" data-open-budget="${escapeHtml(cat.id)}"><span class="category-icon">${escapeHtml(cat.icon||iconFor(cat.name))}</span><span class="category-content"><span class="category-line"><b>${escapeHtml(cat.name)}</b>${status}</span>${channelLine('💵 Cash / Bank',cash,'var(--emerald)')}${channelLine('💳 Credit Card',card,'var(--blue)')}</span><span class="chevron">›</span></button>`;
 }
+function renderForecastSummary(prefix,stats) {
+  setText(`${prefix}ForecastCash`,money(stats.forecastCashRemaining));
+  setText(`${prefix}ForecastCard`,money(stats.forecastCardRemaining));
+  setText(`${prefix}ForecastCashOver`,stats.forecastCashOver>0.004?`เกินงบ / นอกงบ ${money(stats.forecastCashOver)}`:'ไม่มีรายการเกินงบ');
+  setText(`${prefix}ForecastCardOver`,stats.forecastCardOver>0.004?`เกินงบ / นอกงบ ${money(stats.forecastCardOver)}`:'ไม่มีรายการเกินงบ');
+  const notes=[];
+  if(stats.unbudgetedPlanned>0.004) notes.push(`Planned นอกหมวดงบ ${money(stats.unbudgetedPlanned)} (${stats.unbudgetedPlanCount} รายการ)`);
+  if(stats.unbudgetedActual>0.004) notes.push(`รายจ่ายจริงนอกหมวดงบ ${money(stats.unbudgetedActual)}`);
+  const note=$(`${prefix}ForecastNote`);
+  if(note) note.textContent=notes.length?`${notes.join(' · ')} — รวมในภาพคาดการณ์แล้ว แต่ไม่มีซองงบรองรับ`:'คำนวณแยกตามหมวดและช่องทาง ไม่หักกลบ Cash/Bank กับ Credit Card';
+  $(`${prefix}ForecastCashOver`).classList.toggle('negative',stats.forecastCashOver>0.004);
+  $(`${prefix}ForecastCardOver`).classList.toggle('negative',stats.forecastCardOver>0.004);
+}
 function renderMiniReports() {
   const [year,month]=selectedMonth.split('-').map(Number),points=[];
   for(let i=5;i>=0;i--){const d=new Date(year,month-1-i,1),key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`,t=monthTotals(key);points.push({label:MONTHS[d.getMonth()],income:t.income,expense:t.expense});}
@@ -314,6 +341,7 @@ function renderHome() {
   $('homeBudgetBar').style.width=progressWidth(stats.actual,stats.total)+'%';
   setText('homeIncome',money(totals.income));setText('homeSpecialIncome',money(totals.specialIncome));
   setText('homeExpense',money(totals.expense));setText('homePlanned',money(stats.planned));
+  renderForecastSummary('home',stats);
   const showCats=stats.rows.filter(r=>r.cash.budget>0||r.card.budget>0||r.cash.actual+r.card.actual>0).slice(0,5);
   $('homeBudgetList').innerHTML=showCats.map(r=>renderCategoryCard(r.cat)).join('') || '<div class="empty">ยังไม่ได้กำหนดวงเงิน กด Budget เพื่อเริ่มตั้งค่า Template</div>';
   $('homeUpcoming').innerHTML=plans.slice(0,3).map(p=>`<div class="simple-row"><span class="row-icon">${escapeHtml(iconFor(p.category||p.name))}</span><span class="row-main"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.occurrenceDate)} · ${escapeHtml(p.category||p.name)}</small></span><span class="row-value"><b>${money(p.amount)}</b></span></div>`).join('') || '<div class="empty">ไม่มีรายการ Planned Expenses ในเดือนนี้</div>';
@@ -339,6 +367,7 @@ function renderBudget() {
   $('budgetMonth').value=selectedMonth;
   const stats=monthBudgetStats(),cats=stats.cats;
   setText('budgetTotal',money(stats.total));setText('budgetCashTotal',money(stats.cashTotal));setText('budgetCardTotal',money(stats.cardTotal));setText('budgetActual',money(stats.actual));setText('budgetRemaining',money(stats.surplus));setText('budgetPlanned',money(stats.planned));
+  renderForecastSummary('budget',stats);
   const visibleCats=stats.rows.filter(r=>r.cash.budget>0||r.card.budget>0||r.cash.actual+r.card.actual>0);
   setText('categoryCount',`${visibleCats.length} หมวด`);
   $('budgetAlert').hidden=!stats.overCount;
@@ -456,7 +485,7 @@ function closeMonth() {
 }
 function formatStorageBackup() {
   const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
-  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`STARK-3.1.1-Backup-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notify('ดาวน์โหลด Backup แล้ว');
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`STARK-3.1.2-Backup-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notify('ดาวน์โหลด Backup แล้ว');
 }
 function validateBackup(x) {
   if(!x||![3,4,5].includes(Number(x.schemaVersion))||!Array.isArray(x.transactions)||!x.budgets||typeof x.budgets!=='object'||!Array.isArray(x.assets)) throw new Error('ไฟล์นี้ไม่ใช่ Backup ของ STARK V3');

@@ -50,3 +50,21 @@ body.dark{--ivory:#111914;--surface:#1c2923;--ink:#edf3ef;--muted:#a0aca5;--line
 body.dark .channel-detail{background:var(--surface)}
 
 .channel-total-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;padding-bottom:11px;border-bottom:1px solid #ffffff20}.channel-total-row>div{min-width:0}.channel-total-row small{display:block;color:#c5d9d0;font-size:9px}.channel-total-row b{display:block;color:#fff;font-size:13px;margin-top:4px;font-variant-numeric:tabular-nums}.channel-detail-meta{gap:8px}.channel-detail-meta>span{min-width:0}.channel-detail-meta b{font-size:9px}
+
+
+/* STARK 3.1.2 — forecast cards designed for simple iPhone reading */
+.forecast-outlook{padding:14px;margin-bottom:14px}
+.forecast-outlook .section-head{margin-bottom:10px}
+.forecast-outlook .section-head h2{font-size:14px;line-height:1.35}
+.forecast-channel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.forecast-channel{display:flex;flex-direction:column;gap:5px;min-width:0;padding:11px;border:1px solid var(--line);border-radius:13px;background:var(--soft)}
+.forecast-channel.cash{border-top:3px solid var(--emerald)}
+.forecast-channel.card{border-top:3px solid var(--blue)}
+.forecast-channel-label{font-size:10px;font-weight:800;white-space:nowrap}
+.forecast-channel small{font-size:9px;color:var(--muted)}
+.forecast-channel>b{font-size:clamp(18px,5.2vw,24px);line-height:1.2;letter-spacing:-.035em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.forecast-over{font-size:9px;line-height:1.35;color:var(--muted);font-weight:700;overflow-wrap:anywhere}
+.forecast-over.negative{color:var(--coral)}
+.forecast-note{margin:9px 1px 0;color:var(--muted);font-size:9px;line-height:1.5}
+.budget-forecast-outlook{margin-top:10px}
+@media(max-width:350px){.forecast-outlook{padding:11px}.forecast-channel{padding:9px}.forecast-channel-label{font-size:9px}.forecast-channel>b{font-size:18px}}

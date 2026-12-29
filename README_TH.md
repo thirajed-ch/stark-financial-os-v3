@@ -1,6 +1,15 @@
-# STARK Financial OS 3.1.1
+# STARK Financial OS 3.1.2
 
 รุ่นนี้พัฒนาโดยยึดการใช้งานบน iPhone เป็นหลัก ลดข้อมูลที่ไม่จำเป็นบนหน้าหลัก และเพิ่ม Budget Intelligence โดยแยกวงเงินตามช่องทางชำระเงิน
+
+## อัปเดต 3.1.2 — Planned & Forecast
+- ยอด Planned สรุปจากรายการแผนทุก occurrence ของเดือนที่เลือก ไม่ตกหล่นเมื่อชื่อหมวดไม่ตรงกับ Template
+- Forecast คำนวณงบรายซองด้วย `Budget − Actual − Planned` แล้วรวมยอดคงเหลือที่เป็นบวกแยกตามช่องทาง
+- ยอดติดลบ/เกินงบแสดงเป็นยอดเกินแยกต่างหาก ไม่หักลบข้ามหมวดหรือข้าม Cash/Bank กับ Credit Card
+- Planned หรือ Actual ที่ไม่มีหมวดงบยังถูกรวมในภาพรวมและแจ้งเป็นยอดนอกงบ ไม่ปล่อยให้ตัวเลขหายไป
+- ชื่อหมวดที่มีช่องว่างเกินหรือ Unicode normalization ต่างกันจะจับคู่ได้ดีขึ้น
+- ใช้ Storage Key และ Schema 5 เดิม ไม่ล้างหรือเขียนทับข้อมูล Local Storage เดิม
+
 
 ## หลักการทำงาน
 
@@ -59,4 +68,4 @@ node --check app.js
 node tests/logic.test.js
 ```
 
-ไฟล์ `previews/` มีภาพตัวอย่างหน้า Home, Budget, Budget Detail และ Monthly Closing บน viewport จำลอง iPhone
+ชุดทดสอบ 3.1.2 ครอบคลุมตัวอย่าง Planned เดือนมกราคม 2570 รวม 720 บาทและการคำนวณ Forecast แบบแยกช่องทาง

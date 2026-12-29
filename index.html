@@ -7,14 +7,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./stark.css?v=3.1.1.2">
-  <title>STARK Financial OS 3.1.1</title>
+  <link rel="stylesheet" href="./stark.css?v=3.1.2">
+  <title>STARK Financial OS 3.1.2</title>
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="#home" data-go="homePage" aria-label="STARK หน้าหลัก">
       <span class="brand-mark">S</span>
-      <span class="brand-copy"><b>STARK</b><small>FINANCIAL OS 3.1.1</small></span>
+      <span class="brand-copy"><b>STARK</b><small>FINANCIAL OS 3.1.2</small></span>
     </a>
     <div class="top-actions">
       <button class="icon-btn" id="themeBtn" type="button" aria-label="เปลี่ยนธีม"><span id="themeIcon">◐</span></button>
@@ -46,6 +46,15 @@
         <article class="metric"><span class="metric-label">🧾 รายจ่ายจริง</span><b id="homeExpense">฿0</b></article>
         <article class="metric"><span class="metric-label">🗓️ Planned</span><b id="homePlanned">฿0</b></article>
       </div>
+
+      <section class="panel forecast-outlook" aria-label="คาดการณ์งบประมาณหลังใช้ตามแผน">
+        <div class="section-head"><div><h2>🔮 ถ้าใช้เงินตามแผน จะเหลือเท่าไหร่?</h2><p>หักรายจ่ายจริงและ Planned แล้ว</p></div></div>
+        <div class="forecast-channel-grid">
+          <article class="forecast-channel cash"><span class="forecast-channel-label">💵 Cash / Bank</span><small>คาดว่าเหลืองบ</small><b id="homeForecastCash">฿0</b><span class="forecast-over" id="homeForecastCashOver">ไม่มีรายการเกินงบ</span></article>
+          <article class="forecast-channel card"><span class="forecast-channel-label">💳 Credit Card</span><small>คาดว่าเหลืองบ</small><b id="homeForecastCard">฿0</b><span class="forecast-over" id="homeForecastCardOver">ไม่มีรายการเกินงบ</span></article>
+        </div>
+        <p class="forecast-note" id="homeForecastNote">คำนวณแยกตามหมวดและช่องทาง ไม่หักกลบ Cash/Bank กับ Credit Card</p>
+      </section>
 
       <section class="section-block">
         <div class="section-head"><div><h2>งบประมาณแต่ละหมวด</h2><p>แตะหมวดเพื่อดูรายละเอียด</p></div><button class="text-btn" data-go="budgetPage">ดูทั้งหมด →</button></div>
@@ -96,6 +105,14 @@
           <div><small>คงเหลือ</small><b id="budgetRemaining">฿0</b></div>
           <div><small>แผนที่รอจ่าย</small><b id="budgetPlanned">฿0</b></div>
         </div>
+      </section>
+      <section class="panel forecast-outlook budget-forecast-outlook" aria-label="คาดการณ์งบประมาณหลังใช้ตามแผน">
+        <div class="section-head"><div><h2>🔮 คาดการณ์หลังใช้ตามแผน</h2><p>ยอดที่เหลือและยอดที่อาจเกิน แยกตามช่องทาง</p></div></div>
+        <div class="forecast-channel-grid">
+          <article class="forecast-channel cash"><span class="forecast-channel-label">💵 Cash / Bank</span><small>คาดว่าเหลืองบ</small><b id="budgetForecastCash">฿0</b><span class="forecast-over" id="budgetForecastCashOver">ไม่มีรายการเกินงบ</span></article>
+          <article class="forecast-channel card"><span class="forecast-channel-label">💳 Credit Card</span><small>คาดว่าเหลืองบ</small><b id="budgetForecastCard">฿0</b><span class="forecast-over" id="budgetForecastCardOver">ไม่มีรายการเกินงบ</span></article>
+        </div>
+        <p class="forecast-note" id="budgetForecastNote">คำนวณแยกตามหมวดและช่องทาง ไม่หักกลบ Cash/Bank กับ Credit Card</p>
       </section>
       <div class="budget-actions">
         <button class="soft-btn" id="manageTemplateBtn">⚙ Template</button>
@@ -261,6 +278,6 @@
   </div></dialog>
 
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="./app.js?v=3.1.1.2" defer></script>
+  <script src="./app.js?v=3.1.2" defer></script>
 </body>
 </html>
