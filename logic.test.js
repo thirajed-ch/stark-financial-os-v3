@@ -204,7 +204,7 @@ if(!t.validMonth('2027-02')||t.validMonth('2027-13')||!t.validDate('2027-02-28')
 const normalized=t.normalizeState(validBackup);
 if(normalized.schemaVersion!==5||normalized.monthlyBudgets['2027-04'][0].cashAmount!==100) throw new Error('Current-schema backup normalization changed data');
 
-console.log(JSON.stringify({status:'PASS',release:'3.3.1',schema:5,expected,forecast:{planned:forecast.planned,cashRemaining:forecast.forecastCashRemaining,cashOver:forecast.forecastCashOver,cardRemaining:forecast.forecastCardRemaining,cardOver:forecast.forecastCardOver,unbudgetedPlanned:forecast.unbudgetedPlanned},januaryExample:{budget:jan.total,planned:jan.planned,cashRemaining:jan.forecastCashRemaining,cardRemaining:jan.forecastCardRemaining},ledger,templateAllocation:next,schema4Recovery:row4},null,2));
+console.log(JSON.stringify({status:'PASS',release:'3.3.2',schema:5,expected,forecast:{planned:forecast.planned,cashRemaining:forecast.forecastCashRemaining,cashOver:forecast.forecastCashOver,cardRemaining:forecast.forecastCardRemaining,cardOver:forecast.forecastCardOver,unbudgetedPlanned:forecast.unbudgetedPlanned},januaryExample:{budget:jan.total,planned:jan.planned,cashRemaining:jan.forecastCashRemaining,cardRemaining:jan.forecastCardRemaining},ledger,templateAllocation:next,schema4Recovery:row4},null,2));
 
 // 3.1.7 UX/data-management regression tests.
 const visibility=[
