@@ -226,7 +226,7 @@ const voidCategoryState={schemaVersion:5,transactions:[{id:'void-old',type:'expe
 t.setState(t.normalizeState(voidCategoryState));const removeVoid=t.removeMonthCategory('unused-cat','2027-01');if(!removeVoid.ok)throw new Error('VOID transaction should not block removal of an unused category');
 // Integrity diagnostics report dangling relationships instead of silently ignoring them.
 const dangling={...voidCategoryState,portfolioHoldings:[{id:'dangling',assetId:'missing-asset',name:'Broken link',category:'investment',reportedValue:100}]};t.setState(t.normalizeState(dangling));if(!t.auditStateModels().warnings.some(x=>x.includes('ไม่มีสินทรัพย์ต้นทาง')))throw new Error('Model integrity audit did not detect a dangling portfolio link');
-console.log(JSON.stringify({status:'PASS',release:'4.1.1',schema:5,expected,forecast:{planned:forecast.planned,cashRemaining:forecast.forecastCashRemaining,cashOver:forecast.forecastCashOver,cardRemaining:forecast.forecastCardRemaining,cardOver:forecast.forecastCardOver,unbudgetedPlanned:forecast.unbudgetedPlanned},januaryExample:{budget:jan.total,planned:jan.planned,cashRemaining:jan.forecastCashRemaining,cardRemaining:jan.forecastCardRemaining},ledger,templateAllocation:next,schema4Recovery:row4},null,2));
+console.log(JSON.stringify({status:'PASS',release:'4.1.2',schema:5,expected,forecast:{planned:forecast.planned,cashRemaining:forecast.forecastCashRemaining,cashOver:forecast.forecastCashOver,cardRemaining:forecast.forecastCardRemaining,cardOver:forecast.forecastCardOver,unbudgetedPlanned:forecast.unbudgetedPlanned},januaryExample:{budget:jan.total,planned:jan.planned,cashRemaining:jan.forecastCashRemaining,cardRemaining:jan.forecastCardRemaining},ledger,templateAllocation:next,schema4Recovery:row4},null,2));
 
 // 3.1.7 UX/data-management regression tests.
 const visibility=[
@@ -350,4 +350,4 @@ const monthlyPlanVisualChecks=[
   ['K-US500X-A(A)','Savings / investment','📈','การลงทุน']
 ];
 for(const [name,group,icon,label] of monthlyPlanVisualChecks){const actual=t.monthlyPlanLinePresentation(name,group);if(actual.icon!==icon||actual.label!==label)throw new Error(`Monthly Plan presentation mismatch for ${name}: ${JSON.stringify(actual)}`);}
-console.log(JSON.stringify({status:'PASS',release:'4.1.1',monthlyPlanIcons:'PASS',mappedExamples:monthlyPlanVisualChecks.length}));
+console.log(JSON.stringify({status:'PASS',release:'4.1.2',monthlyPlanIcons:'PASS',mappedExamples:monthlyPlanVisualChecks.length}));

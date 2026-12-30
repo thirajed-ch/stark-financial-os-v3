@@ -225,6 +225,13 @@ for(const section of ['networth','cashflow','allocation','forecast','categories'
 for(const id of ['dashboardExpandAllBtn','dashboardCollapseAllBtn','dashboardResetBtn','modelIntegrityStatus','modelIntegrityCounts','modelIntegrityWarnings'])if(!shippedHtml.includes(`id=\"${id}\"`))throw new Error(`Missing model/dashboard control: ${id}`);
 if(!shippedApp.includes('function applyDashboardPreset')||!shippedApp.includes('function auditStateModels'))throw new Error('Dashboard preset or full model audit logic is missing');
 
-// 4.1.1 Monthly Plan list hierarchy, accessible actions and per-item icon mapping.
+// 4.1.1/4.1.2 Monthly Plan hierarchy, icons and Actual conversion.
 if(!shippedApp.includes('function monthlyPlanLinePresentation')||!shippedApp.includes('class=\"monthly-plan-line\"')||!shippedApp.includes('class=\"plan-group-label\"')||!shippedApp.includes('aria-label=\"แก้ไข ${safeName}\"'))throw new Error('Monthly Plan item presentation or accessible actions are missing');
 for(const cssToken of ['.monthly-plan-line{','.monthly-plan-line-icon{','.monthly-plan-line-actions{','.plan-group-label{','.plan-action-btn{'])if(!css.includes(cssToken))throw new Error(`Missing Monthly Plan mobile UI style: ${cssToken}`);
+
+// 4.1.2 Monthly Plan -> Actual conversion wiring.
+for(const token of ['data-record-month-line','data-open-plan-actual','monthlyPlanMonth','monthlyPlanLineId','pendingMonthlyPlanLink'])if(!shippedApp.includes(token))throw new Error(`Missing Monthly Plan Actual conversion token: ${token}`);
+if(!shippedApp.includes("group==='Savings / investment'?'saving':'expense'"))throw new Error('Monthly Plan saving/expense transaction mapping is missing');
+if(!shippedApp.includes('class="plan-action-btn is-record"'))throw new Error('Monthly Plan record-as-Actual action is missing');
+if(!shippedApp.includes('class="plan-action-btn is-recorded"'))throw new Error('Monthly Plan recorded status action is missing');
+for(const cssToken of ['.plan-action-btn.is-record{','.plan-action-btn.is-recorded{','.plan-actual-mark{'])if(!css.includes(cssToken))throw new Error(`Missing Monthly Plan Actual action style: ${cssToken}`);
