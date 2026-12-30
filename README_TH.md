@@ -1,6 +1,13 @@
-# STARK Personal Financial OS 4.1.1
+# STARK Personal Financial OS 4.1.3
 
-STARK 4.1.1 ปรับการนำเสนอรายการใน Monthly Plan ให้ดูง่ายขึ้นบน iPhone โดยคง Data Model, Local Storage Key และ Schema เดิมจาก 4.1.0
+STARK 4.1.3 เพิ่มการบันทึก Planned ทั้งเดือนเป็น Actual ด้วยปุ่มเดียว ครอบคลุมรายรับ รายจ่าย และออม/ลงทุน โดยข้ามรายการที่มี Actual อยู่แล้วและคง Data Model เดิม
+
+## STARK 4.1.3 — One-button Monthly Plan to Actual
+- เพิ่มปุ่ม “บันทึก Actual ทั้งหมด” ในหน้า Monthly Plan
+- สร้าง Actual แยกรายการสำหรับรายรับตามแผน ค่าใช้จ่าย และออม/ลงทุน พร้อมเชื่อมกลับไปยังแผนต้นทาง
+- ตรวจรายการที่บันทึกแล้วเพื่อป้องกันการสร้างซ้ำ; รายรับจะไม่ถูกสร้างซ้ำหากมี Actual income ในเดือนนั้นอยู่แล้ว
+- แสดงสรุปและขอการยืนยันก่อนสร้างรายการ โดยใช้วันที่เดียวกันสำหรับรายการในชุด
+- คง Local Storage Key `stark_financial_os_v3_core` และ Schema 5
 
 ## STARK 4.1.1 — Monthly Plan Visual Refinement
 - เปลี่ยนรายการย่อยจากแถวแบบข้อความแน่น ๆ เป็นการ์ดรายการแยกกัน อ่านชื่อและยอดเงินได้ชัดขึ้น

@@ -95,3 +95,11 @@ Starting capital is a retirement/investment projection input and is not added as
 - Fixed / Variable / Savings groups show item count and subtotal, and remain collapsible.
 - Edit and delete controls have accessible labels and mobile-sized targets.
 - This is a presentation-only update: no data-model fields or financial calculation rules changed.
+
+
+## STARK 4.1.3 — One-button Monthly Plan to Actual
+- เพิ่มปุ่มเดียว “บันทึก Actual ทั้งหมด” สำหรับรายรับตามแผน, ค่าใช้จ่าย และออม/ลงทุนในเดือนที่เลือก
+- รายรับตามแผนเป็นยอดรวมหนึ่งรายการ; รายการใน Plan ถูกสร้างเป็น Transaction แยกบรรทัดและเชื่อมด้วย `monthlyPlanMonth` + `monthlyPlanLineId`
+- ข้ามบรรทัดที่มี Actual เชื่อมอยู่แล้ว และไม่สร้างรายรับซ้ำเมื่อมี Actual income ในเดือนนั้นอยู่ก่อนแล้ว
+- ใช้วันที่บันทึกเดียวกันตามวันที่ปัจจุบัน (หรือวันเดียวกันในเดือนที่เลือก) และช่องทางค่าใช้จ่ายเริ่มต้นจากรายการค่าใช้จ่ายล่าสุด
+- Local Storage Key และ Schema 5 คงเดิม ไม่ต้องล้างข้อมูลเดิม

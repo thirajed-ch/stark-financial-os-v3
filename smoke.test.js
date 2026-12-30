@@ -15,11 +15,11 @@ for (const match of js.matchAll(/\$\('([^']+)'\)/g)) {
 for (const asset of ['stark.css', 'app.js', 'manifest.webmanifest', 'icon.svg']) {
   if (!fs.existsSync(path.join(root, asset))) throw new Error(`Missing local asset: ${asset}`);
 }
-if (!html.includes('STARK Financial OS 4.1.1') || !html.includes('app.js?v=4.1.1') || !html.includes('stark.css?v=4.1.1')) {
+if (!html.includes('STARK Financial OS 4.1.3') || !html.includes('app.js?v=4.1.3') || !html.includes('stark.css?v=4.1.3')) {
   throw new Error('UI version/cache-busting version is inconsistent');
 }
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
-if (manifest.name !== 'STARK Financial OS 4.1.1') throw new Error('Manifest version is inconsistent');
+if (manifest.name !== 'STARK Financial OS 4.1.3') throw new Error('Manifest version is inconsistent');
 const css = fs.readFileSync(path.join(root, 'stark.css'), 'utf8');
 if (!css.includes('min-height:49px') || !css.includes('env(safe-area-inset-bottom)') || !css.includes('font-size:16px')) throw new Error('iPhone mobile UX styles are incomplete');
 if (!js.includes('validateRetirementAssumptions') || !js.includes('readRetirementInputs') || !js.includes('...(existingPlan||{})')) throw new Error('Retirement validation or Multi-date group preservation missing');
@@ -219,19 +219,21 @@ for(const id of ['addMonthlyPlanMonthBtn','copyMonthlyPlanMonthBtn','monthlyPlan
 if(!shippedApp.includes('function createMonthlyPlanMonth')||!shippedApp.includes('function openMonthlyPlanMonthDialog')) throw new Error('Monthly Plan month creation/copy handlers are missing');
 if(!shippedApp.includes("mode:alreadyImported?'fill-missing':'initial'")) throw new Error('Workbook re-review history mode is missing');
 
-// 4.1.1 Dashboard presets, visibility controls and model audit panel are shipped in the document.
+// 4.1.3 Dashboard presets, visibility controls and model audit panel are shipped in the document.
 for(const preset of ['simple','full','wealth'])if(!shippedHtml.includes(`data-dashboard-preset=\"${preset}\"`))throw new Error(`Missing Dashboard preset: ${preset}`);
 for(const section of ['networth','cashflow','allocation','forecast','categories','planned','recent','modules','trends'])if(!shippedHtml.includes(`data-dashboard-section=\"${section}\"`))throw new Error(`Missing Dashboard section: ${section}`);
 for(const id of ['dashboardExpandAllBtn','dashboardCollapseAllBtn','dashboardResetBtn','modelIntegrityStatus','modelIntegrityCounts','modelIntegrityWarnings'])if(!shippedHtml.includes(`id=\"${id}\"`))throw new Error(`Missing model/dashboard control: ${id}`);
 if(!shippedApp.includes('function applyDashboardPreset')||!shippedApp.includes('function auditStateModels'))throw new Error('Dashboard preset or full model audit logic is missing');
 
-// 4.1.1/4.1.2 Monthly Plan hierarchy, icons and Actual conversion.
+// 4.1.3/4.1.2 Monthly Plan hierarchy, icons and Actual conversion.
 if(!shippedApp.includes('function monthlyPlanLinePresentation')||!shippedApp.includes('class=\"monthly-plan-line\"')||!shippedApp.includes('class=\"plan-group-label\"')||!shippedApp.includes('aria-label=\"แก้ไข ${safeName}\"'))throw new Error('Monthly Plan item presentation or accessible actions are missing');
 for(const cssToken of ['.monthly-plan-line{','.monthly-plan-line-icon{','.monthly-plan-line-actions{','.plan-group-label{','.plan-action-btn{'])if(!css.includes(cssToken))throw new Error(`Missing Monthly Plan mobile UI style: ${cssToken}`);
 
-// 4.1.2 Monthly Plan -> Actual conversion wiring.
-for(const token of ['data-record-month-line','data-open-plan-actual','monthlyPlanMonth','monthlyPlanLineId','pendingMonthlyPlanLink'])if(!shippedApp.includes(token))throw new Error(`Missing Monthly Plan Actual conversion token: ${token}`);
-if(!shippedApp.includes("group==='Savings / investment'?'saving':'expense'"))throw new Error('Monthly Plan saving/expense transaction mapping is missing');
-if(!shippedApp.includes('class="plan-action-btn is-record"'))throw new Error('Monthly Plan record-as-Actual action is missing');
-if(!shippedApp.includes('class="plan-action-btn is-recorded"'))throw new Error('Monthly Plan recorded status action is missing');
-for(const cssToken of ['.plan-action-btn.is-record{','.plan-action-btn.is-recorded{','.plan-actual-mark{'])if(!css.includes(cssToken))throw new Error(`Missing Monthly Plan Actual action style: ${cssToken}`);
+// 4.1.3 one-button batch Actual conversion for income, expenses and savings.
+for(const token of ['data-bulk-month-actual','บันทึกแผนทั้งหมดเป็น Actual','recordMonthlyPlanAllActual','monthlyPlanBatchPreview'])if(!shippedApp.includes(token))throw new Error(`Missing batch Actual conversion token: ${token}`);
+if(shippedApp.includes('data-record-month-line'))throw new Error('Per-line Actual buttons should be replaced by one batch action');
+
+// 4.1.3 replaces individual conversion buttons with a single batch action.
+for(const token of ['monthlyPlanMonth','monthlyPlanLineId','monthlyPlanBatchPreview','recordMonthlyPlanAllActual','data-bulk-month-actual'])if(!shippedApp.includes(token))throw new Error(`Missing batch Monthly Plan Actual wiring: ${token}`);
+if(shippedApp.includes('data-record-month-line')||shippedApp.includes('data-open-plan-actual'))throw new Error('Individual Actual conversion controls should not remain in the Monthly Plan UI');
+for(const cssToken of ['.plan-bulk-actual{','.plan-bulk-actual-btn{','.plan-actual-mark{'])if(!css.includes(cssToken))throw new Error(`Missing batch Actual UI style: ${cssToken}`);

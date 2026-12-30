@@ -6,7 +6,7 @@ const source = fs.readFileSync(__dirname + '/../app.js', 'utf8').replace('init()
   addMonthBudgetIfMissing, syncClosedMonth, state:()=>state,
   setState:(v)=>{state=v;}, setMonth:(v)=>{selectedMonth=v;},
   occurrencesForMonth, categoryState, validateBackup, syncClosedMonths, validDate, validMonth, openingClosing, closeMonth, renderCategoryCard, syncScheduleCompletion, reconcileClosedMonthsOnStartup, hasUnbudgetedCash, isBudgetedCategory, closedMonthHasUnbudgetedCash, hasUnbudgetedClosedCashPlan,
-  financialTotals, calculateRetirementProjection, validateRetirementAssumptions, goalMetrics, importWorkbookSeed, JARVIS_WORKBOOK_SEED, workbookActuals, renderMonthlyPlan, monthlyPlanLinePresentation, normalizeMonthlyPlans, normalizeUiPreferences, auditStateModels, syncPortfolioHoldingForAsset, recalculateMonthlyPlan, reconcilePortfolioHoldings, applyDashboardPreset, DASHBOARD_PRESETS
+  financialTotals, calculateRetirementProjection, validateRetirementAssumptions, goalMetrics, importWorkbookSeed, JARVIS_WORKBOOK_SEED, workbookActuals, renderMonthlyPlan, monthlyPlanBatchPreview, monthlyPlanLinePresentation, normalizeMonthlyPlans, normalizeUiPreferences, auditStateModels, syncPortfolioHoldingForAsset, recalculateMonthlyPlan, reconcilePortfolioHoldings, applyDashboardPreset, DASHBOARD_PRESETS
 };\n})();`);
 if (source === fs.readFileSync(__dirname + '/../app.js','utf8')) throw new Error('Test export hook not found');
 if (!source.includes("const KEY = 'stark_financial_os_v3_core';") || !source.includes('const SCHEMA = 5;')) throw new Error('V3 storage namespace or schema unexpectedly changed');
@@ -226,7 +226,7 @@ const voidCategoryState={schemaVersion:5,transactions:[{id:'void-old',type:'expe
 t.setState(t.normalizeState(voidCategoryState));const removeVoid=t.removeMonthCategory('unused-cat','2027-01');if(!removeVoid.ok)throw new Error('VOID transaction should not block removal of an unused category');
 // Integrity diagnostics report dangling relationships instead of silently ignoring them.
 const dangling={...voidCategoryState,portfolioHoldings:[{id:'dangling',assetId:'missing-asset',name:'Broken link',category:'investment',reportedValue:100}]};t.setState(t.normalizeState(dangling));if(!t.auditStateModels().warnings.some(x=>x.includes('ไม่มีสินทรัพย์ต้นทาง')))throw new Error('Model integrity audit did not detect a dangling portfolio link');
-console.log(JSON.stringify({status:'PASS',release:'4.1.2',schema:5,expected,forecast:{planned:forecast.planned,cashRemaining:forecast.forecastCashRemaining,cashOver:forecast.forecastCashOver,cardRemaining:forecast.forecastCardRemaining,cardOver:forecast.forecastCardOver,unbudgetedPlanned:forecast.unbudgetedPlanned},januaryExample:{budget:jan.total,planned:jan.planned,cashRemaining:jan.forecastCashRemaining,cardRemaining:jan.forecastCardRemaining},ledger,templateAllocation:next,schema4Recovery:row4},null,2));
+console.log(JSON.stringify({status:'PASS',release:'4.1.3',schema:5,expected,forecast:{planned:forecast.planned,cashRemaining:forecast.forecastCashRemaining,cashOver:forecast.forecastCashOver,cardRemaining:forecast.forecastCardRemaining,cardOver:forecast.forecastCardOver,unbudgetedPlanned:forecast.unbudgetedPlanned},januaryExample:{budget:jan.total,planned:jan.planned,cashRemaining:jan.forecastCashRemaining,cardRemaining:jan.forecastCardRemaining},ledger,templateAllocation:next,schema4Recovery:row4},null,2));
 
 // 3.1.7 UX/data-management regression tests.
 const visibility=[
@@ -337,7 +337,7 @@ const minimalPortfolioState={assets:[],portfolioHoldings:[]};t.setState(minimalP
 const noDoubleCount={assets:[{id:'cash-1',kind:'asset',category:'cash',name:'Bank',value:1000},{id:'pvd-1',kind:'asset',category:'retirement',name:'PVD',value:800}],portfolioHoldings:[{id:'hold-1',assetId:'cash-1',name:'Bank',category:'cash',reportedValue:1000}]};t.setState(noDoubleCount);if(t.financialTotals().assets!==1800||t.financialTotals().portfolio!==1000||t.financialTotals().netWorth!==1800)throw new Error('Portfolio projection was double-counted in Net Worth');
 console.log(JSON.stringify({status:'PASS',modelRelationshipAudit:'PASS',dashboardPresets:'PASS',dashboardPreferencesNormalization:'PASS',portfolioCollectionRecovery:'PASS'}));
 
-// 4.1.1 — Monthly Plan line icons and semantic labels.
+// 4.1.3 — Monthly Plan line icons and semantic labels.
 const monthlyPlanVisualChecks=[
   ['Life Insurance (1/4)','Fixed expense','🛡️','ประกันชีวิต'],
   ['Car Insurance (1/6)','Fixed expense','🚗','ประกันรถยนต์'],
@@ -350,4 +350,10 @@ const monthlyPlanVisualChecks=[
   ['K-US500X-A(A)','Savings / investment','📈','การลงทุน']
 ];
 for(const [name,group,icon,label] of monthlyPlanVisualChecks){const actual=t.monthlyPlanLinePresentation(name,group);if(actual.icon!==icon||actual.label!==label)throw new Error(`Monthly Plan presentation mismatch for ${name}: ${JSON.stringify(actual)}`);}
-console.log(JSON.stringify({status:'PASS',release:'4.1.2',monthlyPlanIcons:'PASS',mappedExamples:monthlyPlanVisualChecks.length}));
+// 4.1.3 — batch preview includes income and all plan lines, and skips linked Actuals.
+const batchState={schemaVersion:5,transactions:[{id:'already-food',type:'expense',amount:300,date:'2027-01-04',status:'ACTUAL',category:'Food',method:'cash',monthlyPlanMonth:'2027-01',monthlyPlanLineId:'line-food'}],monthlyPlans:{'2027-01':{month:'2027-01',incomePlan:10000,lines:[{id:'line-food',name:'Food',amount:300,group:'Variable expense'},{id:'line-rent',name:'Rent',amount:5000,group:'Fixed expense'},{id:'line-save',name:'Fund',amount:1000,group:'Savings / investment'}]}},monthlyClosings:{}};
+t.setState(batchState);
+const batch=t.monthlyPlanBatchPreview('2027-01');
+if(batch.items.length!==3||batch.items.filter(x=>x.type==='income').length!==1||batch.items.filter(x=>x.type==='expense').length!==1||batch.items.filter(x=>x.type==='saving').length!==1||batch.already.length!==1||batch.total!==16000)throw new Error('Monthly Plan batch preview did not include income, remaining expense and saving exactly once');
+const incomeAlreadyState={...batchState,transactions:[...batchState.transactions,{id:'income-existing',type:'income',amount:10000,date:'2027-01-05',status:'ACTUAL',category:'รายรับประจำ'}]};t.setState(incomeAlreadyState);const batchWithIncome=t.monthlyPlanBatchPreview('2027-01');if(batchWithIncome.items.some(x=>x.type==='income')||!batchWithIncome.already.some(x=>x.type==='income'))throw new Error('Batch preview must skip planned income when an Actual income already exists in the month');
+console.log(JSON.stringify({status:'PASS',release:'4.1.3',monthlyPlanIcons:'PASS',mappedExamples:monthlyPlanVisualChecks.length}));

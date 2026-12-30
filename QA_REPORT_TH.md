@@ -1,4 +1,4 @@
-# STARK 4.1.1 — QA Report
+# STARK 4.1.3 — QA Report
 
 ## Release delta
 - ปรับ Monthly Plan item UI เป็นการ์ดแยกรายการ อ่านง่ายบน iPhone
@@ -32,3 +32,14 @@
 - Regression suites: `node tests/logic.test.js` and `node tests/smoke.test.js`.
 - Added smoke assertions for Actual conversion controls, monthly-plan reference metadata, expense/saving transaction mapping and responsive action styles.
 - Browser/iPhone Safari end-to-end interaction remains unverified in this execution environment.
+
+
+## 4.1.3 — Batch Actual conversion
+- เพิ่มปุ่มเดียวสำหรับบันทึก Income Plan + Expense Plan + Savings / Investment Plan เป็น Actual
+- รายการที่มี Actual เชื่อมกับ Plan อยู่แล้วจะถูกข้าม ไม่สร้าง Transaction ซ้ำ
+- หากมี Actual income อยู่แล้วในเดือนนั้น ระบบจะไม่สร้างรายรับจาก Plan ซ้ำ
+- มีหน้าต่างยืนยันแสดงจำนวนรายรับ/รายจ่าย/ออมลงทุน ยอดรวม และจำนวนรายการที่ข้าม
+- การสร้างชุดรายการใช้ rollback เมื่อ Local Storage บันทึกไม่สำเร็จ
+- Automated tests: `node --check app.js`, `node tests/logic.test.js`, `node tests/smoke.test.js` — PASS
+- Schema 5 และ Local Storage Key เดิม — คงเดิม
+- ยังไม่ได้ทดสอบ end-to-end บน iPhone Safari หรือ GitHub Pages deployment
