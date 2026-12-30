@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 
-// STARK 4.1.0 — Financial OS: validated models, linked wealth records and configurable dashboard.
+// STARK 4.1.2 — Financial OS: validated models, flexible dashboard and Monthly Plan to Actual.
 const KEY = 'stark_financial_os_v3_core';
 const SCHEMA = 5;
 const $ = id => document.getElementById(id);
@@ -358,6 +358,7 @@ let state = blankState();
 let selectedMonth = monthToday();
 let activeCategoryId = null;
 let pendingScheduleLink = null;
+let pendingMonthlyPlanLink = null;
 let toastTimer = null;
 let startupNotice = '';
 let quickShowAllCategories = false;
@@ -951,7 +952,7 @@ function renderMonthlyPlan() {
   const actuals=workbookActuals(month),hasActual=actuals.count>0;
   const actualOutflow=round2(actuals.expense+actuals.saving),actualNet=round2(actuals.income-actualOutflow),outflowVariance=round2(actualOutflow-plan.totalOutflowPlan);
   const fixed=plan.lines.filter(x=>x.group==='Fixed expense'),variable=plan.lines.filter(x=>x.group==='Variable expense'),saving=plan.lines.filter(x=>x.group==='Savings / investment');
-  const renderLines=(lines,group)=>lines.map(line=>{const meta=monthlyPlanLinePresentation(line.name,group),safeName=escapeHtml(line.name),safeId=escapeHtml(line.id);return `<article class="monthly-plan-line"><div class="monthly-plan-line-main"><span class="monthly-plan-line-icon" aria-hidden="true">${meta.icon}</span><span class="monthly-plan-line-copy"><b>${safeName}</b><small>${meta.label}</small></span><span class="monthly-plan-line-amount"><b>${money(line.amount)}</b></span></div><div class="monthly-plan-line-actions"><button type="button" class="plan-action-btn" data-edit-month-line="${safeId}" data-month="${month}" aria-label="แก้ไข ${safeName}" title="แก้ไขรายการ"><span aria-hidden="true">✎</span>แก้ไข</button><button type="button" class="plan-action-btn is-delete" data-delete-month-line="${safeId}" data-month="${month}" aria-label="ลบ ${safeName}" title="ลบรายการ"><span aria-hidden="true">×</span>ลบ</button></div></article>`;}).join('')||'<div class="empty">ยังไม่มีรายการในกลุ่มนี้ · กด “เพิ่มรายการ” เพื่อเริ่มต้น</div>';
+  const renderLines=(lines,group)=>lines.map(line=>{const meta=monthlyPlanLinePresentation(line.name,group),safeName=escapeHtml(line.name),safeId=escapeHtml(line.id);const linked=state.transactions.find(t=>t.monthlyPlanMonth===month&&t.monthlyPlanLineId===line.id&&actual(t)&&visibleTransaction(t));const actualType=group==='Savings / investment'?'saving':'expense';return `<article class="monthly-plan-line"><div class="monthly-plan-line-main"><span class="monthly-plan-line-icon" aria-hidden="true">${meta.icon}</span><span class="monthly-plan-line-copy"><b>${safeName}</b><small>${meta.label}</small></span><span class="monthly-plan-line-amount"><b>${money(line.amount)}</b>${linked?`<small class="plan-actual-mark">Actual ${money(linked.amount)}</small>`:''}</span></div><div class="monthly-plan-line-actions">${linked?`<button type="button" class="plan-action-btn is-recorded" data-open-plan-actual="${escapeHtml(linked.id)}" aria-label="เปิด Actual ของ ${safeName}"><span aria-hidden="true">✓</span>บันทึกแล้ว</button>`:`<button type="button" class="plan-action-btn is-record" data-record-month-line="${safeId}" data-month="${month}" data-group="${escapeHtml(group)}" aria-label="บันทึก ${safeName} เป็น Actual"><span aria-hidden="true">＋</span>บันทึกเป็น Actual</button>`}<button type="button" class="plan-action-btn" data-edit-month-line="${safeId}" data-month="${month}" aria-label="แก้ไข ${safeName}" title="แก้ไขรายการ"><span aria-hidden="true">✎</span>แก้ไข</button><button type="button" class="plan-action-btn is-delete" data-delete-month-line="${safeId}" data-month="${month}" aria-label="ลบ ${safeName}" title="ลบรายการ"><span aria-hidden="true">×</span>ลบ</button></div></article>`;}).join('')||'<div class="empty">ยังไม่มีรายการในกลุ่มนี้ · กด “เพิ่มรายการ” เพื่อเริ่มต้น</div>';
   const renderGroup=(title,icon,lines,group,open=false)=>`<details class="plan-expand-card plan-group-card" ${open?'open':''}><summary><span class="plan-group-label"><span class="plan-group-icon" aria-hidden="true">${icon}</span><span><b>${title}</b><small>${lines.length} รายการ</small></span></span><span class="plan-group-total"><b>${money(lines.reduce((sum,x)=>sum+Number(x.amount||0),0))}</b></span></summary><div class="monthly-plan-line-list">${renderLines(lines,group)}</div></details>`;
   $('monthlyPlanContent').innerHTML=`
     <div class="plan-source-note">ข้อมูลแผนจาก JARVIS Workbook · ${escapeHtml(month)} · ${hasActual?'มี Actual จาก STARK Transactions':'ยังไม่มี Actual ที่บันทึกจริง'}</div>
@@ -1131,7 +1132,7 @@ function syncTxFields() {
   $('quickRecentWrap').hidden=type!=='expense';
 }
 function openTransaction(item=null,link=null) {
-  $('txForm').reset();pendingScheduleLink=link;quickShowAllCategories=false;
+  $('txForm').reset();pendingScheduleLink=link;pendingMonthlyPlanLink=null;quickShowAllCategories=false;
   const date=item?.date||link?.occurrenceDate||link?.date||dateForMonth(selectedMonth);
   const targetMonth=date.slice(0,7);
   if(item||link){selectedMonth=targetMonth;$('monthPick').value=selectedMonth;$('budgetMonth').value=selectedMonth;syncMonthPickerLabels(selectedMonth);}
@@ -1296,6 +1297,7 @@ function validateBackup(x) {
     if(!validAmount(t.amount,false)||!validDate(t.date))fail(`ข้อมูลจำนวนเงินหรือวันที่ของธุรกรรม ${t.id} ไม่ถูกต้อง`);
     if(t.status!==undefined&&!statuses.has(String(t.status).toUpperCase()))fail(`สถานะธุรกรรม ${t.id} ไม่ถูกต้อง`);
     if(t.type==='expense'&&t.method!==undefined&&!['cash','bank','card'].includes(t.method))fail(`ช่องทางชำระของธุรกรรม ${t.id} ไม่ถูกต้อง`);
+    if(t.monthlyPlanMonth!==undefined&&(!validMonth(t.monthlyPlanMonth)||!String(t.monthlyPlanLineId||'').trim()))fail(`ข้อมูล Monthly Plan Link ของธุรกรรม ${t.id} ไม่ถูกต้อง`);
   }
   checkIds(x.assets,'สินทรัพย์');
   for(const a of x.assets){
@@ -1368,7 +1370,7 @@ function saveTransaction(oldItem=null,keepOpen=false) {
   if(!Number.isFinite(amount)||amount<=0||!validDate(date)){notify('กรุณาตรวจสอบจำนวนเงินและวันที่');return;}
   const category=type==='expense'?$('txCategory').value.trim():type==='payment'?'ชำระบัตรเครดิต':type==='income'?($('incomeClass').value==='special'?'รายรับพิเศษ':'รายรับประจำ'):$('txNote').value.trim()||type;
   if(type==='expense'&&!category){notify('กรุณาเลือกหมวดงบ');return;}
-  const item={id:$('txId').value||uid(),type,amount,date,status:oldItem?.status||'ACTUAL',category,method:type==='expense'?$('txMethod').value:'cash',incomeClass:type==='income'?$('incomeClass').value:'regular',note:$('txNote').value.trim()};
+  const item={id:$('txId').value||uid(),type,amount,date,status:oldItem?.status||'ACTUAL',category,method:type==='expense'?$('txMethod').value:'cash',incomeClass:type==='income'?$('incomeClass').value:'regular',note:$('txNote').value.trim(),...(oldItem?.monthlyPlanMonth&&oldItem?.monthlyPlanLineId?{monthlyPlanMonth:oldItem.monthlyPlanMonth,monthlyPlanLineId:oldItem.monthlyPlanLineId}:pendingMonthlyPlanLink?{monthlyPlanMonth:pendingMonthlyPlanLink.month,monthlyPlanLineId:pendingMonthlyPlanLink.lineId}:{})};
   const transactionMonth=date.slice(0,7);
   if(type==='expense'&&actual(item)&&item.method!=='card'&&state.monthlyClosings[transactionMonth]?.status==='closed'&&!isBudgetedCategory(transactionMonth,category)){notify('บันทึกไม่ได้: เดือนนี้ปิดแล้ว กรุณาเลือกหมวด Cash/Bank ที่มีงบ หรือปรับงบเดือนนั้นก่อน');return;}
   const previousState=JSON.stringify(state);
@@ -1379,7 +1381,7 @@ function saveTransaction(oldItem=null,keepOpen=false) {
   const newMonth=date.slice(0,7);const adjusted=syncClosedMonths([oldMonth,newMonth,scheduleRef?.month]);
   if(saveState()){
     selectedMonth=newMonth;$('monthPick').value=selectedMonth;$('budgetMonth').value=selectedMonth;syncMonthPickerLabels(selectedMonth);
-    pendingScheduleLink=null;renderAll();
+    pendingScheduleLink=null;pendingMonthlyPlanLink=null;renderAll();
     if(keepOpen&&!oldItem){openTransaction();notify(adjusted?'บันทึกแล้ว · ปรับยอด Savings เดือนที่ปิดไว้':'บันทึกแล้ว เพิ่มรายการถัดไปได้เลย');}
     else {closeDialog('txDialog');if($('budgetDetailPage').classList.contains('active'))renderBudgetDetail(activeCategoryId);notify(adjusted?'บันทึกรายการแล้ว และปรับยอด Savings ของเดือนที่ปิดไว้':'บันทึกรายการแล้ว');}
   } else {state=JSON.parse(previousState);renderAll();}
@@ -1558,7 +1560,7 @@ function bindEvents() {
     if(saveState()){renderRetirement();notify('บันทึกสมมติฐานการเกษียณแล้ว');}else{state=JSON.parse(previousState);renderRetirement();}
   });
   $('openWorkbookImportBtn').addEventListener('click',openWorkbookImport);
-  $('monthlyPlanContent').addEventListener('click',e=>{const edit=e.target.closest('[data-edit-month-line]'),income=e.target.closest('[data-edit-month-income]'),del=e.target.closest('[data-delete-month-line]'),add=e.target.closest('#addMonthPlanLineBtn');if(income){openMonthlyPlanLine('income');return;}if(add){openMonthlyPlanLine();return;}if(edit){openMonthlyPlanLine(edit.dataset.editMonthLine);return;}if(del){const month=del.dataset.month,plan=state.monthlyPlans?.[month],lineId=del.dataset.deleteMonthLine,index=plan?.lines.findIndex(x=>x.id===lineId)??-1;if(plan&&index>=0&&confirm(`ลบรายการ “${plan.lines[index].name}” ออกจากแผนเดือนนี้หรือไม่?`)){const previousState=JSON.stringify(state);plan.lines.splice(index,1);recalculateMonthlyPlan(plan);if(saveState()){renderMonthlyPlan();notify('ลบรายการและคำนวณยอดใหม่แล้ว');}else{state=JSON.parse(previousState);renderMonthlyPlan();}}}});
+  $('monthlyPlanContent').addEventListener('click',e=>{const record=e.target.closest('[data-record-month-line]'),openActual=e.target.closest('[data-open-plan-actual]'),edit=e.target.closest('[data-edit-month-line]'),income=e.target.closest('[data-edit-month-income]'),del=e.target.closest('[data-delete-month-line]'),add=e.target.closest('#addMonthPlanLineBtn');if(record){const month=record.dataset.month,plan=state.monthlyPlans?.[month],line=plan?.lines.find(x=>x.id===record.dataset.recordMonthLine);if(!line)return;const existing=state.transactions.find(t=>t.monthlyPlanMonth===month&&t.monthlyPlanLineId===line.id&&actual(t)&&visibleTransaction(t));if(existing){notify('รายการนี้บันทึกเป็น Actual แล้ว');renderMonthlyPlan();return;}const group=record.dataset.group,type=group==='Savings / investment'?'saving':'expense';if(state.monthlyClosings[month]?.status==='closed'&&type==='expense'&&record.dataset.group!=='Savings / investment'&&!isBudgetedCategory(month,line.name)){notify('เดือนนี้ปิดบัญชีแล้ว กรุณาตรวจสอบหมวดงบก่อนบันทึก Actual');return;}openTransaction(null,{date:dateForMonth(month),month,category:line.name,amount:line.amount,name:line.name,method:defaultExpenseItem(month)?.method||'cash',note:`จาก Monthly Plan · ${line.name}`});pendingMonthlyPlanLink={month,lineId:line.id};$('txType').value=type;syncTxFields();$('txAmount').value=line.amount;$('txDate').value=dateForMonth(month);if(type==='expense'){fillCategorySelect('txCategory',line.name,month);$('txCategory').value=line.name;}else{$('txNote').value=`ออม/ลงทุนตามแผน · ${line.name}`;}renderQuickEntry();setText('txDialogTitle',`บันทึก ${line.name} เป็น Actual`);return;}if(openActual){const tx=state.transactions.find(t=>t.id===openActual.dataset.openPlanActual);if(tx)openTransaction(tx);return;}if(income){openMonthlyPlanLine('income');return;}if(add){openMonthlyPlanLine();return;}if(edit){openMonthlyPlanLine(edit.dataset.editMonthLine);return;}if(del){const month=del.dataset.month,plan=state.monthlyPlans?.[month],lineId=del.dataset.deleteMonthLine,index=plan?.lines.findIndex(x=>x.id===lineId)??-1;if(plan&&index>=0&&confirm(`ลบรายการ “${plan.lines[index].name}” ออกจากแผนเดือนนี้หรือไม่?`)){const previousState=JSON.stringify(state);plan.lines.splice(index,1);recalculateMonthlyPlan(plan);if(saveState()){renderMonthlyPlan();notify('ลบรายการและคำนวณยอดใหม่แล้ว');}else{state=JSON.parse(previousState);renderMonthlyPlan();}}}});
   $('monthLineForm').addEventListener('submit',saveMonthlyPlanLine);
   $('confirmWorkbookImportBtn').addEventListener('click',()=>{const result=importWorkbookSeed();if(result.ok){closeDialog('workbookImportDialog');renderAll();notify(`${result.alreadyImported?'ตรวจสอบแล้ว':'นำเข้าแล้ว'} · เพิ่มสินทรัพย์ ${result.stats.assetsAdded} · เชื่อมข้อมูลเดิม ${result.stats.assetsLinked} · เป้าหมาย ${result.stats.goalsAdded} · แผน ${result.stats.monthlyPlansAdded} เดือน`);}else notify(result.message);});
   $('exportBtn').addEventListener('click',formatStorageBackup);

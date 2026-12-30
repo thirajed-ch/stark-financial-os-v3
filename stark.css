@@ -571,3 +571,10 @@ body.dark .dashboard-preset.is-selected{background:#1f4031;color:#a8efd0}
   .monthly-plan-line-amount b{font-size:12px}
   .plan-action-btn{min-width:76px;min-height:36px}
 }
+
+/* Monthly Plan -> Actual conversion */
+.monthly-plan-line-actions{flex-wrap:wrap}
+.plan-action-btn.is-record{background:var(--accent-soft,var(--soft));border-color:var(--accent);color:var(--accent);min-height:40px}
+.plan-action-btn.is-recorded{background:var(--soft);color:var(--muted);min-height:40px}
+.plan-actual-mark{display:block;margin-top:3px;color:var(--accent);font-size:10px;font-weight:700}
+@media(max-width:420px){.monthly-plan-line-actions .plan-action-btn{flex:1 1 calc(50% - 7px);min-height:42px}.monthly-plan-line-actions .plan-action-btn.is-record{flex-basis:100%}}

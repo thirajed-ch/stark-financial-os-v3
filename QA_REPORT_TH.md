@@ -26,3 +26,9 @@
 - Headless Chromium screenshot attempt timed out in this environment; no visual screenshot validation is claimed.
 - ยังไม่ได้ทดสอบบน iPhone Safari จริง, safe area, keyboard หรือ VoiceOver
 - ยังไม่ได้ Deploy หรือยืนยัน GitHub Pages
+
+
+## 4.1.2 Test coverage
+- Regression suites: `node tests/logic.test.js` and `node tests/smoke.test.js`.
+- Added smoke assertions for Actual conversion controls, monthly-plan reference metadata, expense/saving transaction mapping and responsive action styles.
+- Browser/iPhone Safari end-to-end interaction remains unverified in this execution environment.
